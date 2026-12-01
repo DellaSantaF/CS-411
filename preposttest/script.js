@@ -66,6 +66,13 @@ const tasks = [
       <span class="unit">newtons (N)</span>
     `,
     validate: () => valueRequired('magnus-answer', 'Enter your calculated force before confirming.')
+  },
+  {
+    kicker: 'TASK 6 / FORMULA REASONING',
+    title: 'Keep the force constant.',
+    description: 'Assume the simplified Magnus-force model applies, and the lift coefficient and ball area stay constant. In Trial B, the air density is four times that in Trial A. What change in the ball’s speed would keep the Magnus force the same? Explain your reasoning.',
+    render: renderTextTask,
+    validate: () => valueRequired('free-answer', 'Explain how the speed should change before confirming.')
   }
 ];
 
