@@ -53,7 +53,7 @@ const tasks = [
     validate: () => valueRequired('free-answer', 'List at least one variable before confirming.')
   },
   {
-    kicker: 'TASK 5 / MAGNUS FORCE',
+    kicker: 'TASK 5 / FORCE CALCULATION',
     title: 'Calculate the force due to spin.',
     description: 'A ball moves through air. Use the symbols and values below to calculate the magnitude of the force acting on it due to its spin. Some listed parameters may not be needed.',
     render: () => `
@@ -61,16 +61,16 @@ const tasks = [
         m=4 kg, ρ=1.2 kg/m³, ω=180 rad/s, A=0.9 m², T=20 °C,
         v=23 m/s, r=0.25 m, C<sub>D</sub>=0.4, C<sub>L</sub>=0.3, g=9.81 m/s²
       </div>
-      <label class="field-label" for="magnus-answer">YOUR CALCULATED FORCE</label>
-      <input class="text-input" id="magnus-answer" name="magnus" type="number" step="any" inputmode="decimal" />
+      <label class="field-label" for="force-answer">YOUR CALCULATED FORCE</label>
+      <input class="text-input" id="force-answer" name="force" type="number" step="any" inputmode="decimal" />
       <span class="unit">newtons (N)</span>
     `,
-    validate: () => valueRequired('magnus-answer', 'Enter your calculated force before confirming.')
+    validate: () => valueRequired('force-answer', 'Enter your calculated force before confirming.')
   },
   {
     kicker: 'TASK 6 / FORMULA REASONING',
     title: 'Keep the force constant.',
-    description: 'Assume the simplified Magnus-force model applies, and the lift coefficient and ball area stay constant. In Trial B, the air density is four times that in Trial A. What change in the ball’s speed would keep the Magnus force the same? Explain your reasoning.',
+    description: 'An experiment measures a force on an object moving through a fluid. In Trial B, the fluid density is four times that in Trial A. The object is unchanged, and speed is the only other factor that changes. By what factor must the speed in Trial B be multiplied to keep the measured force the same? Explain your reasoning. If you think there is not enough information, say what is missing.',
     render: renderTextTask,
     validate: () => valueRequired('free-answer', 'Explain how the speed should change before confirming.')
   }
@@ -235,7 +235,7 @@ form.addEventListener('submit', async (event) => {
   if (message) { errorMessage.textContent = message; return; }
   const currentAnswer = currentStep === 0
     ? `Arrow placed from (${Math.round(vector.startX)}, ${Math.round(vector.startY)}) to (${Math.round(vector.endX)}, ${Math.round(vector.endY)})`
-    : new FormData(form).get('response') || new FormData(form).get('coulomb') || new FormData(form).get('magnus');
+    : new FormData(form).get('response') || new FormData(form).get('coulomb') || new FormData(form).get('force');
   answers.push(currentAnswer);
   currentStep += 1;
   if (currentStep < tasks.length) {
