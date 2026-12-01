@@ -15,16 +15,8 @@ Add rough notes here whenever you try the application. Screenshots, exact wordin
 
 ### Notes to implement
 
-<!-- Copy the template below for each observation. -->
+- **ID / description: ** UX-01 - 
 
-### Note template
-
-- **ID / title:** UX-01 - Short description
-- **Where:** Stage, control, and reactive/proactive condition if relevant
-- **Observed:** What happened; reproduction steps if useful
-- **Wanted:** What should change, or the problem to solve
-- **Priority:** Before study / nice to have / undecided
-- **Status:** Draft / ready / in progress / done
 
 
 ### Instructions for an implementing agent
