@@ -6,8 +6,8 @@ Updated 1 December 2026. This is the single place for outstanding work and obser
 
 - [ ] **AI-01: Visual overview of model integration.** Create a high-level visual explanation that a newcomer can understand without prior project knowledge. Show the learner/browser, backend, evaluator and tutor roles, reactive versus proactive triggers, physics/context inputs, returned results, storage and which decisions belong to the application. Explain the current implementation, with links to the relevant code.
 - [ ] **ACCESS-01: Prevent restarting completed participation before the main study.** The pilot currently allows the same participant ID/key to start another attempt after completion. This is acceptable for the pilot. Before real recruitment, enforce the restriction on the server, define what counts as completion once quizzes exist, and show a clear participant-facing message. Preserve an explicit pilot/researcher testing workflow. Re-entry for incomplete attempts needs a decision during implementation.
-- [ ] **QUIZ-01: Pre-/post-tests.** Supply and implement question content and scoring; current pages are placeholders.
-- [ ] **DATA-01: Detailed research records.** Add exploration, discovery/reveal, hint display/dismissal, timing and test data; finalize CSV columns before recruitment. Minimum session/AI/error records already exist.
+- [x] **QUIZ-01: Pre-/post-tests.** Implemented the same six questions before and after the activities, with submissions stored in the participant's activity session and distinguished as `pretest` and `posttest` events. No AI or scoring feedback is provided.
+- [ ] **DATA-01: Detailed research records.** Assessment answers are now included in session event exports. Remaining: add exploration, discovery/reveal, hint display/dismissal, and timing events; finalize CSV columns before recruitment. Minimum session/AI/error records already exist.
 
 ## Improvement notes from trying the application
 

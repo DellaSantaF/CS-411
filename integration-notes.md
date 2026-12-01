@@ -10,13 +10,15 @@ This document owns the implementation map, AI integration details and recorded v
 
 | Responsibility | Files |
 | --- | --- |
-| Flow, drafts, timers, reveals and navigation | [Controller](./src/App.tsx), [state](./src/state.ts) |
+| Flow, assessments, drafts, timers, reveals and navigation | [Controller](./src/App.tsx), [assessment component](./src/components/Assessment.tsx), [state](./src/state.ts) |
 | Shared request/result types and control targets | [Shared contracts](./src/shared/contracts.ts) |
 | Authentication, conditions, private history and request limits | [Shared handler](./server/activity.ts), [local server](./server/index.ts), [Blobs adapter](./server/storage.ts) |
 | Explicit live/development selection | [Provider routing](./server/ai/providers.ts) |
 | Responses API, structured outputs, validation and usage counts | [OpenAI adapters](./server/ai/openai.ts) |
 | Separate evaluator/tutor interfaces and semantic rubrics | [AI contracts](./server/ai/contracts.ts) |
 | Relevant reference sections and current-scene clarification | [Physics excerpts](./server/ai/physics.ts) |
+
+The same six-question assessment is mounted at the existing `pretest` and `posttest` stages. Completed answers are submitted through the authenticated `/api/assessment` route and recorded as `assessment_answer` events (`stage=pretest|posttest`, `target=task_1..task_6`) plus an `assessment_submitted` marker. Event records use the active session's participant ID, session ID and condition, and are included in the existing private `events.csv` export. Assessment drafts and progress are retained in same-tab session storage; partial drafts are not sent to the server.
 
 AI_MODE=live activates the official SDK adapters; missing credentials fail startup. Without an explicit mode, development substitutes are used. Live mode never mixes in forced simulated outcomes; developer timing controls remain usable. The learner banner reflects the session's provider mode.
 

@@ -6,9 +6,9 @@ Read [integration notes](./integration-notes.md) for implementation and verifica
 
 ## Flow
 
-Participant key -> pre-test placeholder -> treadmill -> illustrated introduction -> formula discovery -> post-test placeholder.
+Participant key -> six-question pre-test -> treadmill -> illustrated introduction -> formula discovery -> the same six-question post-test -> completion.
 
-Navigation is learner-controlled. Acceptance never advances the activity automatically. Exactly two simulations are in scope; quiz content and study-data collection are deferred.
+Navigation is learner-controlled. Acceptance never advances the activity automatically. Exactly two simulations are in scope.
 
 Hosting architecture and scope are documented in [the hosting reference](./hosting-plan.md); operational instructions are in [the hosting guide](./hosting-guide.md). Outstanding changes, quizzes and detailed research-data work are tracked only in [open items](./open-items.md).
 
@@ -20,6 +20,14 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 | Exploration | Direction/speed controls appear after the first reveal. Run again uses the selected settings. Explain the deflection; acceptance or an explicit timed reveal enables Continue. |
 | Introduction | Illustrated spin -> pressure difference -> deflecting force, with a backspin tennis example. Continue opens formula discovery. |
 | Formula discovery | Explore all four sliders in any order; describe and Check each independently. All four must be Discovered or Revealed to enable Continue. |
+
+## Assessments
+
+- The same six questions are presented before the treadmill and after formula discovery. They have no AI support, correctness feedback, or scoring feedback; participants work from their current understanding.
+- The pre-test must be submitted before entering the treadmill. The post-test is submitted after formula discovery, followed by a completion message.
+- Current task, completed responses, text drafts, and the vector drawing are retained in the current tab's session storage. Only a completed assessment is sent to the server.
+- Each answer is recorded as an `assessment_answer` event, with stage `pretest` or `posttest`, target `task_1` through `task_6`, and the response in `text`. An `assessment_submitted` event marks the end of each set. Participant ID, session ID, and condition are assigned by the authenticated activity session; both assessments appear in that session's event export.
+- Assessment submission uses the activity API, not the standalone Netlify form. A failed submission does not advance the activity; identical retries are idempotent.
 
 ## Treadmill
 

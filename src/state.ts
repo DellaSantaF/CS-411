@@ -1,4 +1,4 @@
-import type { Answer, FieldId, Interaction, ParameterId, SessionInfo, Stage, TreadmillPhase, TutorMessage } from './shared/contracts.ts';
+import type { Answer, AssessmentPhase, AssessmentProgress, FieldId, Interaction, ParameterId, SessionInfo, Stage, TreadmillPhase, TutorMessage } from './shared/contracts.ts';
 import { fields } from './shared/contracts.ts';
 import { initialParameters } from './physics/formula.ts';
 export const activityStorage = 'magnus.activity.v1';
@@ -6,15 +6,45 @@ export const tokenStorage = 'magnus.session.token';
 export interface ActivityState {
   sessionId: string; stage: Stage; phase: TreadmillPhase;
   answers: Record<FieldId, Answer>; parameters: Record<ParameterId, number>;
+  assessments: Record<AssessmentPhase, AssessmentProgress>;
   belt: { beltSpeed: number; direction: number }; lastRun: { beltSpeed: number; direction: number };
   previousRun: { beltSpeed: number; direction: number } | null;
   timers: { prediction: number; explanation: number; formula: number };
   progressAt: { prediction: number; explanation: number; formula: number };
   formulaIntroduced: boolean; exploredControls: string[]; interactions: Interaction[]; bubble: TutorMessage | null;
 }
+export function initialAssessmentProgress(): AssessmentProgress {
+  return { currentTask: 0, answers: [], draft: '', vector: null, submitted: false };
+}
+function restoreAssessmentProgress(saved: unknown): AssessmentProgress {
+  const fresh = initialAssessmentProgress();
+  if (!saved || typeof saved !== 'object') return fresh;
+  const candidate = saved as Partial<AssessmentProgress>;
+  const savedAnswers = Array.isArray(candidate.answers) && candidate.answers.length <= 6
+    && candidate.answers.every(answer => typeof answer === 'string' && answer.length <= 5000)
+    ? candidate.answers : [];
+  const submitted = candidate.submitted === true && savedAnswers.length === 6;
+  const answers = submitted ? savedAnswers : savedAnswers.slice(0, 5);
+  const currentTask = submitted ? 6 : answers.length;
+  const vector = candidate.vector && typeof candidate.vector === 'object'
+    && ['startX', 'startY', 'endX', 'endY'].every(key => Number.isFinite(candidate.vector?.[key as keyof typeof candidate.vector]))
+    ? candidate.vector : null;
+  return {
+    currentTask,
+    answers,
+    draft: typeof candidate.draft === 'string' && candidate.draft.length <= 5000 ? candidate.draft : '',
+    vector,
+    submitted,
+  };
+}
+export function restoreAssessments(saved: unknown): ActivityState['assessments'] {
+  const values = saved && typeof saved === 'object' ? saved as Partial<Record<AssessmentPhase, unknown>> : {};
+  return { pretest: restoreAssessmentProgress(values.pretest), posttest: restoreAssessmentProgress(values.posttest) };
+}
 export function initialState(session: SessionInfo): ActivityState {
   return { sessionId: session.sessionId, stage: 'pretest', phase: 'setup',
     answers: Object.fromEntries(fields.map(id => [id, { text: '', status: 'editable', feedback: '', revision: 0, checks: 0 }])) as Record<FieldId, Answer>,
+    assessments: restoreAssessments(null),
     parameters: initialParameters(), belt: { beltSpeed: 8, direction: 1 }, lastRun: { beltSpeed: 8, direction: 1 }, previousRun: null,
     timers: { prediction: 0, explanation: 0, formula: 0 }, progressAt: { prediction: 0, explanation: 0, formula: 0 }, formulaIntroduced: false, exploredControls: [], interactions: [], bubble: null };
 }
@@ -23,6 +53,7 @@ export function restoredState(session: SessionInfo): ActivityState {
   try {
     const value = JSON.parse(sessionStorage.getItem(activityStorage) ?? 'null') as ActivityState | null;
     if (!value || value.sessionId !== session.sessionId || !['pretest', 'treadmill', 'introduction', 'formula', 'posttest'].includes(value.stage)) return fresh;
+    value.assessments = restoreAssessments(value.assessments);
     for (const field of fields) {
       const answer = value.answers[field];
       if (!answer || typeof answer.text !== 'string') return fresh;

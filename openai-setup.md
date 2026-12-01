@@ -126,8 +126,9 @@ excluded and the current four controls and fixed directions are stated explicitl
 The approved numerical physics, interface, timers and progression are preserved.
 
 The user has reviewed the live experience and accepts it for the first classroom
-version; optional tuning can follow later. Quizzes and detailed data collection
-follow the hosting milestone in [the plan](./hosting-plan.md).
+version; optional tuning can follow later. The pre-/post-tests are now integrated
+and their completed responses are stored with activity session events. More
+detailed interaction logging remains tracked in [open items](./open-items.md).
 The ordinary local API binds to localhost and uses memory-only storage. Hosted functions use private site-wide Blobs and disable demo keys/developer endpoints. The per-session cap is not an account-wide spending control. Production hosting is set up and working by user report. The [deployment guide](./hosting-guide.md) remains the operation reference; verification evidence is recorded in [integration notes](./integration-notes.md).
 
 ## Official references

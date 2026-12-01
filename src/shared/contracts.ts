@@ -5,6 +5,11 @@ export type FieldId = typeof fields[number];
 export type ParameterId = 'cl' | 'rho' | 'v' | 'area';
 export type AnswerStatus = 'editable' | 'checking' | 'accepted' | 'revealed';
 export type Stage = 'pretest' | 'treadmill' | 'introduction' | 'formula' | 'posttest';
+export type AssessmentPhase = Extract<Stage, 'pretest' | 'posttest'>;
+export interface VectorCoordinates { startX: number; startY: number; endX: number; endY: number }
+export interface AssessmentProgress {
+  currentTask: number; answers: string[]; draft: string; vector: VectorCoordinates | null; submitted: boolean;
+}
 export type TreadmillPhase = 'setup' | 'prediction' | 'exploration';
 export const controlTargets = ['treadmill-direction', 'treadmill-speed', 'slider-cl', 'slider-rho', 'slider-v', 'slider-area'] as const;
 export type ControlTarget = typeof controlTargets[number];

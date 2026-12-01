@@ -3,19 +3,19 @@ import type { Storage } from './storage.ts';
 import { csv, eventColumns, sessionColumns, importParticipants, isAdmin, keyHash, tokenHash, validateParticipants } from './records.ts';
 import type { Participant, Event } from './records.ts';
 
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import { controlTargets, fields, helpTargets, targetField } from '../src/shared/contracts.ts';
 import { parameters as parameterDefinitions } from '../src/physics/formula.ts';
-import type { DeveloperSettings, EvaluationRequest, LearnerContext, SessionInfo, Stage } from '../src/shared/contracts.ts';
+import type { AssessmentPhase, DeveloperSettings, EvaluationRequest, LearnerContext, SessionInfo, Stage } from '../src/shared/contracts.ts';
 import type { CheckedAnswer, GuidanceContext } from './ai/contracts.ts';
 import { protectGuidance } from './ai/guidance.ts';
 import { providersFromEnvironment } from './ai/providers.ts';
 import type { Providers } from './ai/providers.ts';
 
-type Session = { info: SessionInfo; settings: DeveloperSettings; checks: CheckedAnswer[]; guidance: { target: string; message: string }[]; calls: number; pending: number; authKey: string; startedAt: string; stage: Stage; callLimit: number; limitReached: boolean; limitReachedAt: string; ended: boolean; technicalError: string; lastProactive: number };
+type Session = { info: SessionInfo; settings: DeveloperSettings; checks: CheckedAnswer[]; guidance: { target: string; message: string }[]; assessments?: Partial<Record<AssessmentPhase, string>>; calls: number; pending: number; authKey: string; startedAt: string; stage: Stage; callLimit: number; limitReached: boolean; limitReachedAt: string; ended: boolean; technicalError: string; lastProactive: number };
 class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
 const defaults = (): DeveloperSettings => ({ skipSeconds: 240, thinkingTime: 'balanced', evaluator: 'auto', tutor: 'auto' });
 
@@ -159,7 +159,7 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         const info: SessionInfo = { sessionId: randomUUID(), participantId: participant.participantId, condition: participant.condition,
           skipSeconds: settings.skipSeconds, thinkingTime: settings.thinkingTime, aiMode: providers.mode };
         const token = randomBytes(32).toString('hex');
-        active = { info, settings, checks: [], guidance: [], calls: 0, pending: 0, lastProactive: 0, authKey: tokenHash(token), startedAt: new Date().toISOString(), stage: 'pretest', callLimit: maxLiveCalls, limitReached: false, limitReachedAt: '', ended: false, technicalError: '' };
+        active = { info, settings, checks: [], guidance: [], assessments: {}, calls: 0, pending: 0, lastProactive: 0, authKey: tokenHash(token), startedAt: new Date().toISOString(), stage: 'pretest', callLimit: maxLiveCalls, limitReached: false, limitReachedAt: '', ended: false, technicalError: '' };
         mutating = true;
         await save(active); await event(active, 'session_started');
         return await reply(200, { token, session: info });
@@ -173,6 +173,32 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         }
         if (url.pathname === '/api/session' && request.method === 'GET') {
           return await reply(200, { ...session.info, skipSeconds: session.settings.skipSeconds, thinkingTime: session.settings.thinkingTime, attemptEnded: session.ended || !!session.pending });
+        }
+        if (url.pathname === '/api/assessment' && request.method === 'POST') {
+          const data = await body(request);
+          if (!['pretest', 'posttest'].includes(String(data.phase))) throw new HttpError(400, 'Invalid assessment phase.');
+          if (!Array.isArray(data.answers) || data.answers.length !== 6
+            || !data.answers.every(answer => typeof answer === 'string' && answer.trim().length > 0 && answer.length <= 5000)) {
+            throw new HttpError(400, 'Submit all six non-empty assessment answers.');
+          }
+          const phase = data.phase as AssessmentPhase;
+          const answers = data.answers as string[];
+          const digest = createHash('sha256').update(JSON.stringify(answers)).digest('hex');
+          const previous = session.assessments?.[phase];
+          if (previous) {
+            if (previous !== digest) throw new HttpError(409, 'This assessment has already been submitted.');
+            return await reply(200, { saved: true, phase });
+          }
+          if (session.stage !== phase) throw new HttpError(409, 'This assessment is not the current activity stage.');
+          if (phase === 'posttest' && !session.assessments?.pretest) throw new HttpError(409, 'The pre-test must be submitted before the post-test.');
+          session.stage = phase;
+          for (const [index, text] of answers.entries()) {
+            await event(session, 'assessment_answer', { target: `task_${index + 1}`, text });
+          }
+          await event(session, 'assessment_submitted', { target: phase, result: String(answers.length) });
+          session.assessments ??= {};
+          session.assessments[phase] = digest;
+          return await reply(200, { saved: true, phase });
         }
         if (url.pathname === '/api/record' && request.method === 'POST') {
           const data = await body(request);

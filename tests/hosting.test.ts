@@ -78,6 +78,46 @@ test('Blobs adapter persists fresh-instance authentication, isolated overlapping
   assert.equal(new Set(records.map(e => e.event_id)).size, records.length);
 });
 
+test('pre- and post-test answers are saved as distinct events within the authenticated activity session', async () => {
+  const storage = memoryStorage();
+  const call = await fixture(storage);
+  await call('admin/import', secret, { participants: mapping });
+  const session = await (await call('session', '', { key: 'R-TEST' })).json();
+  const pretestAnswers = [
+    'Arrow placed from (200, 150) to (280, 150)',
+    '1.0',
+    'The spinning sphere curves.',
+    'Density, speed, area, spin',
+    '100',
+    '0.5x',
+  ];
+  assert.equal((await call('assessment', '', { phase: 'pretest', answers: pretestAnswers })).status, 401);
+  assert.equal((await call('assessment', session.token, { phase: 'pretest', answers: pretestAnswers.slice(1) })).status, 400);
+  assert.deepEqual(await (await call('assessment', session.token, { phase: 'pretest', answers: pretestAnswers })).json(), { saved: true, phase: 'pretest' });
+  assert.deepEqual(await (await call('assessment', session.token, { phase: 'pretest', answers: pretestAnswers })).json(), { saved: true, phase: 'pretest' }, 'a retry of the same completed assessment is idempotent');
+
+  for (const stage of ['treadmill', 'introduction', 'formula', 'posttest']) {
+    assert.equal((await call('record', session.token, { stage })).status, 200);
+  }
+  const posttestAnswers = pretestAnswers.map((answer, index) => `Post-test ${index + 1}: ${answer}`);
+  assert.deepEqual(await (await call('assessment', session.token, { phase: 'posttest', answers: posttestAnswers })).json(), { saved: true, phase: 'posttest' });
+
+  const records = await storage.list<any>('events', `${session.session.sessionId}/`);
+  const answerRecords = records.filter(record => record.event_type === 'assessment_answer');
+  assert.equal(answerRecords.length, 12);
+  assert.deepEqual(new Set(answerRecords.map(record => record.stage)), new Set(['pretest', 'posttest']));
+  assert.equal(answerRecords.find(record => record.stage === 'pretest' && record.target === 'task_1').text, pretestAnswers[0]);
+  assert.equal(answerRecords.find(record => record.stage === 'posttest' && record.target === 'task_6').text, posttestAnswers[5]);
+  assert.ok(answerRecords.every(record => record.participant_id === session.session.participantId
+    && record.session_id === session.session.sessionId && record.condition === 'reactive'));
+  const exported = await (await call(`admin/events.csv?session_id=${session.session.sessionId}`, secret)).text();
+  assert.ok(exported.includes('assessment_answer'));
+  assert.ok(exported.includes('"pretest","task_1"'));
+  assert.ok(exported.includes('"posttest","task_6"'));
+  assert.ok(exported.includes(session.session.participantId));
+  assert.ok(exported.includes(session.session.sessionId));
+});
+
 test('reservation, last allowance, failed provider and no replay across fresh handlers', async () => {
   const storage = memoryStorage(); let attempts = 0;
   const providers: Providers = { ...mock(), evaluator: () => ({ async evaluate() {

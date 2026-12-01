@@ -43,9 +43,9 @@ Then open **http://127.0.0.1:3001/**. The AI_MODE setting selects live OpenAI or
 
 ## Inspect the complete flow
 
-Participant key → pre-test placeholder → treadmill → illustrated introduction → formula discovery → post-test placeholder.
+Participant key → six-question pre-test → treadmill → illustrated introduction → formula discovery → the same six-question post-test → completion.
 
-The simulations, controls, response states, independent checks, progression, timed fallbacks, and tutor interfaces work. The quiz pages are placeholders for content supplied later. [Motion notes](./motion-review.md) describe the approved treadmill exaggerations. [Integration notes](./integration-notes.md) provide the next agent's starting points, future AI materials, and remaining integration decisions.
+Assessment responses are stored as named events in the same participant session as activity interactions and are available through the existing researcher CSV export. The simulations, controls, response states, independent checks, progression, timed fallbacks, and tutor interfaces work. [Motion notes](./motion-review.md) describe the approved treadmill exaggerations. [Integration notes](./integration-notes.md) provide the implementation map, verification evidence, and remaining integration decisions.
 
 **In AI_MODE=development, AI is simulated.** The development evaluator uses limited keyword recognition; it is not a validated semantic assessor. The development tutor uses contextual question templates and a small demonstration of help/wait decisions; it is not an LLM. These substitutes exercise the full interfaces without awarding progress on a tutor's behalf. Set AI_MODE=live and provide OPENAI_API_KEY to activate the official Responses adapters. See [the setup walkthrough](./openai-setup.md) for costs, limits and verification.
 

@@ -72,7 +72,7 @@ NASA Glenn's [Ideal Lift of a Spinning Ball](https://www1.grc.nasa.gov/beginners
 ## Carry-forward decisions
 
 - Approved: restrained academic interface; English; separate formula simulation controls and response fields; task-wide skip thresholds paused while the tab is hidden (now six minutes for treadmill and four minutes for formula); developer-configured Short / Balanced / Extended tutor thinking allowance, initially Balanced.
-- Requested flow additions: participant key entry, then pre-test placeholder, treadmill, introduction, formula exploration, then post-test placeholder. Quiz content will be supplied later.
-- Implemented since this checkpoint: server-assigned support conditions, stable participant IDs, distinct attempt IDs, key generation/import and minimum hosted records/CSV exports. Detailed study-data recording remains future work; see [open items](./open-items.md).
+- Requested flow addition at this checkpoint—participant key entry, pre-test, treadmill, introduction, formula exploration, and post-test—is now implemented with session-linked assessment answer events; see the [activity specification](./activity-specification.md).
+- Implemented since this checkpoint: server-assigned support conditions, stable participant IDs, distinct attempt IDs, key generation/import, minimum hosted records/CSV exports, and session-linked pre-/post-test answer events. Detailed interaction logging remains future work; see [open items](./open-items.md).
 - Approved at the motion checkpoint: the revised treadmill numerical/display settings and presentation above.
 - The working activity, formula display defaults, and instructional presentation have since been accepted. Live AI and physics-reference grounding are implemented and accepted for version one. Further review of the tutor thinking allowance is optional experience tuning. Netlify hosting is set up and working, confirmed by the user on 1 December 2026.

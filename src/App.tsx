@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { api, ApiError } from './api.ts';
 import { fields, targetField } from './shared/contracts.ts';
-import type { Answer, EvaluationReply, FieldId, HelpTarget, LearnerContext, SessionInfo, Stage, TutorMessage } from './shared/contracts.ts';
+import type { Answer, AssessmentPhase, AssessmentProgress, EvaluationReply, FieldId, HelpTarget, LearnerContext, SessionInfo, Stage, TutorMessage } from './shared/contracts.ts';
 import { activityStorage, addInteraction, explanationExample, initialState, resolved, restoredState, taskKey, taskRevealSeconds, tokenStorage } from './state.ts';
 import type { ActivityState } from './state.ts';
 import { parameters, parameterOrder, normalized, magnusForce } from './physics/formula.ts';
@@ -13,6 +13,7 @@ import { Introduction } from './components/Introduction.tsx';
 import { AnswerCard } from './components/AnswerCard.tsx';
 import { ContextHelp } from './components/ContextHelp.tsx';
 import { GuidanceDialog } from './components/GuidanceDialog.tsx';
+import { Assessment } from './components/Assessment.tsx';
 import { Developer } from './Developer.tsx';
 
 export function App() {
@@ -151,6 +152,21 @@ export function App() {
     });
   }
   function go(stage: Stage) { setState(current => current ? { ...addInteraction(current, 'stage', stage, 'entered'), stage, bubble: null } : current); setTutorError(null); }
+  async function completeAssessment(phase: AssessmentPhase, answers: string[]) {
+    await api('assessment', { phase, answers });
+    setState(current => {
+      if (!current) return current;
+      const progress = { ...current.assessments[phase], answers, currentTask: answers.length, draft: '', vector: null, submitted: true };
+      const updated = { ...current, assessments: { ...current.assessments, [phase]: progress } };
+      return phase === 'pretest'
+        ? { ...addInteraction(updated, 'stage', 'treadmill', 'entered'), stage: 'treadmill', bubble: null }
+        : updated;
+    });
+    setTutorError(null);
+  }
+  function updateAssessment(phase: AssessmentPhase, progress: AssessmentProgress) {
+    setState(current => current ? { ...current, assessments: { ...current.assessments, [phase]: progress } } : current);
+  }
   function dismiss() { setState(current => current ? { ...addInteraction(current, 'guidance', current.bubble?.target ?? '', 'dismissed'), bubble: null } : current); lastAssessment.current = Date.now(); }
   function help(target: HelpTarget) {
     if (!session || !state) return null;
@@ -175,7 +191,9 @@ export function App() {
       {serviceError && <p className="feedback" role="alert">{serviceError}</p>}
       {loading ? <p role="status">Loading session…</p> : developer ? <Developer session={session} /> : !session || !state ? <section className="entry card"><h1>Participant entry</h1><form onSubmit={event => { event.preventDefault(); void enter(); }}><p>Enter the participant key provided for your session.</p><label htmlFor="participant-key">Participant key</label><input id="participant-key" value={key} autoComplete="off" autoCapitalize="characters" onChange={event => setKey(event.target.value)} disabled={entering} /><button disabled={!key.trim() || entering}>{entering ? 'Opening session…' : 'Start activity'}</button>{entryError && <p className="feedback" role="alert">{entryError}</p>}</form></section> : <>
         <h1 tabIndex={-1}>{state.stage === 'treadmill' ? 'Treadmill exploration' : state.stage === 'formula' ? 'Magnus Force Formula' : stageLabel}</h1>
-        {state.stage === 'pretest' && <section className="card placeholder"><h2>Pre-test placeholder</h2><p>The pre-test will be provided here before the activity. No test questions are included in this development version.</p><button className="flow-action" onClick={() => go('treadmill')}>Continue to activity</button></section>}
+        {state.stage === 'pretest' && <Assessment phase="pretest" progress={state.assessments.pretest}
+          onProgressChange={progress => updateAssessment('pretest', progress)}
+          onComplete={answers => completeAssessment('pretest', answers)} />}
         {state.stage === 'treadmill' && <div className="layout"><Treadmill ref={player} initialPhase={state.phase} belt={state.belt} lastRun={state.lastRun} previousRun={state.previousRun} directionHelp={help('treadmill-direction')} speedHelp={help('treadmill-speed')}
           onBelt={belt => setState(value => value ? { ...addInteraction(value, 'slider', belt.direction !== value.belt.direction ? 'treadmill-direction' : 'treadmill-speed', belt.direction !== value.belt.direction ? (belt.direction === -1 ? 'left' : 'right') : String(belt.beltSpeed)), belt } : value)}
           onRun={lastRun => { setMotionBusy(true); setState(value => value ? { ...addInteraction(value, 'run', 'treadmill', `${lastRun.direction}:${lastRun.beltSpeed}`), previousRun: value.phase === 'exploration' ? value.lastRun : value.previousRun, lastRun } : value); }}
@@ -192,7 +210,9 @@ export function App() {
           {resolved(state.answers.cl) && <p className="mapping-note">Spin is an illustrative cue for lift coefficient.</p>}
         </section><section className="formula-task" aria-label="Parameter discovery responses"><h2>Describe each parameter</h2><p>Experiment with the sliders, then identify the physical property each controls. Check each response separately.</p>{parameterOrder.map(id => <div className="parameter-answer card" key={id} style={{ '--parameter': parameters[id].color } as CSSProperties}>{answer(id, `Parameter ${parameters[id].number}:`, eligible)}</div>)}{eligible && count < 4 && <p className="fallback-note">Example descriptions are now available for unresolved responses.</p>}</section></div>
         <div className="formula-footer"><p role="status">{parameterOrder.filter(id => state.answers[id].status === 'accepted').length}/4 discovered{parameterOrder.some(id => state.answers[id].status === 'revealed') && ` · ${parameterOrder.filter(id => state.answers[id].status === 'revealed').length} revealed`}</p><button className="flow-action" disabled={count !== 4} onClick={() => go('posttest')}>Continue</button></div></>}
-        {state.stage === 'posttest' && <section className="card placeholder"><h2>Post-test placeholder</h2><p>The post-test will be provided here. You have reached the end of the activity demonstration.</p></section>}
+        {state.stage === 'posttest' && <Assessment phase="posttest" progress={state.assessments.posttest}
+          onProgressChange={progress => updateAssessment('posttest', progress)}
+          onComplete={answers => completeAssessment('posttest', answers)} />}
       </>}
     </main>
   </>;
