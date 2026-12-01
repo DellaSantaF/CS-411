@@ -1,8 +1,18 @@
 # Magnus effect learning activity
 
-The OpenAI integration prototype is implemented, and the user accepts the live learning experience for the first classroom version. Follow [OpenAI setup](./openai-setup.md) for local operation. Both AI roles default to gpt-6-luna with low reasoning. The approved interface and numerical model are preserved.
+An interactive Magnus-effect learning activity for 20-30 participants, with reactive or proactive AI support. Live AI and Netlify hosting work. Pilot mapping, admin exports, concurrent participation and production access restrictions have been checked; verification evidence is in [integration notes](./integration-notes.md).
 
-Netlify Functions, private site-wide Blobs, a protected `/admin` mapping-import/session-list/CSV-export page and a persistent 200-call allowance are implemented for 20–30 participants. Follow the [deployment and operation guide](./hosting-guide.md). The existing site still needs account access, production secrets, a Git deployment, mapping import and overlapping hosted pilot checks; no deployment is claimed. Quizzes and detailed data follow hosting.
+## Documentation map
+
+| Document | Purpose |
+| --- | --- |
+| [Work queue and improvement notes](./open-items.md) | Outstanding tasks, trial observations and instructions for implementing agents |
+| [Activity specification](./activity-specification.md) | Current learner flow, behavior and invariants |
+| [Integration notes](./integration-notes.md) | Code map, AI integration and verification evidence |
+| [Hosting guide](./hosting-guide.md) | Deployment, keys, admin, exports and usage |
+| [OpenAI setup](./openai-setup.md) | Local live-AI setup and checks |
+| [Hosting architecture](./hosting-plan.md) | Hosting scope and architectural decisions |
+| [Physics reference](./magnus_effect_physics_reference.md) / [motion review](./motion-review.md) | Scientific grounding / historical simulation choices |
 
 ## Run locally
 
@@ -65,7 +75,7 @@ npm.cmd run keys -- --condition proactive --count 10
 
 This creates or appends to the private, ignored server mapping `participants.local.json` and writes a private `participant-keys-*.csv` handout list. Give each participant only their key. The mapping stores a hash of each key, a random participant ID, and its assigned condition; raw keys are in the handout CSV. For local Node development, restart the API to load new mappings. For hosting, upload the hashed mapping at `/admin`; no restart is needed. Key re-entry creates another attempt for the same participant/condition; researchers exclude duplicates by session ID.
 
-Set `DEVELOPER_TOOLS=0` in an ignored `.env` file to disable developer endpoints and the demo keys, then restart the server. Generated participant keys continue working. Hosted functions persist minimum records; download them through `/admin`. The user has accepted the version-one learning experience. Complete the hosted pilot/setup in the [guide](./hosting-guide.md) before distributing real keys.
+Set `DEVELOPER_TOOLS=0` in an ignored `.env` file to disable developer endpoints and the demo keys, then restart the server. Generated participant keys continue working. Hosted functions persist minimum records; download them through `/admin`. The user has accepted the version-one learning experience. Outstanding pre-study requirements are tracked in [open items](./open-items.md).
 
 ## Verify
 

@@ -1,20 +1,10 @@
 # Integration and agent handoff
 
-Updated 24 November 2026. The activity and live OpenAI integration work. The user has validated the learning experience as sufficient for version one. Preserve the approved baseline; optional tuning follows hosting.
+Updated 1 December 2026. The activity and live OpenAI integration work. The user has validated the learning experience as sufficient for version one. Preserve approved behavior except where requested changes supersede it.
 
-## Current priority and agreed scope
+## How to use this document
 
-The first [Netlify hosting milestone](./hosting-plan.md) is implemented in code/configuration. Follow the [deployment guide](./hosting-guide.md) for remaining human setup. This is a classroom experiment for 20–30 participants. Use Netlify Functions plus private site-wide Netlify Blobs, a small researcher import/CSV-export interface and concurrent sessions for different participants. Researchers randomize through explicit condition-linked keys. No SQL/Supabase setup, live Sheets integration, study/test versioning or substantial recovery system is required. Participants stay online in one tab; interrupted attempts may be excluded.
-
-The default/shareable cap is now **200 attempted live calls** with reservations before calls and exported reached-limit evidence at the last allowance. Functions, private site-wide Blobs, `/admin` and CSV exports are implemented. The private local `.env` was not read/changed; the human must update any existing 40-call override. The Netlify dashboard showed a login screen, so deployment, runtime secrets and hosted overlap checks are still pending; no deployed site is claimed. Quizzes and detailed data follow hosting. Historical validation caveats below describe prior evidence, not a requirement to repeat learning validation before deployment.
-
-## Read first
-
-- [Activity specification](./activity-specification.md): current learner behavior and invariants.
-- [Open items](./open-items.md): the single list of remaining decisions/work.
-- [Hosting plan](./hosting-plan.md) and [next-session prompt](./hosting-agent-prompt.md): current implementation priority and human workflow.
-- [OpenAI setup](./openai-setup.md): local key, startup, review keys and live-check commands.
-- [Physics reference](./magnus_effect_physics_reference.md) and [motion details](./motion-review.md): scientific grounding and teaching simplifications. The motion document is historical; its statement that live AI is disabled is superseded here.
+This document owns the implementation map, AI integration details and recorded verification evidence. Use [open items](./open-items.md) for all outstanding work and trial notes, [the activity specification](./activity-specification.md) for learner behavior, [the hosting guide](./hosting-guide.md) for production operations, and [OpenAI setup](./openai-setup.md) for local AI operation. [Hosting architecture](./hosting-plan.md) records scope decisions; [motion review](./motion-review.md) records historical numerical choices.
 
 ## Implemented boundary
 
@@ -59,7 +49,8 @@ A terminal OPENAI_API_KEY can override the saved local key; clearing that proces
 | Automated checks | Last recorded run: 20 tests and production build passed (24 November iterations). Covers physics ranges/formula, contracts, routing, privacy, errors, request settings, caching, limits and key generation. |
 | Browser | Both complete support-condition flows were previously checked with substitutes. Integration-stage formula fixtures checked reactive help/acceptance and a single proactive panel without Help controls. |
 | Live check, 17 November | Three calls passed: intuitive density accepted, explicit rotation negation rejected, Socratic reactive prompt returned. Usage: 2,581 input + 132 output tokens, including 29 reasoning tokens. |
-| User confirmation, 24 November | AI integration and learning experience are accepted for the first classroom version. Further tuning is deferred; hosting and data work remain. |
+| User confirmation, 24 November | AI integration and learning experience accepted for the first classroom version. |
+| User confirmation, 1 December | Hosting works; pilot mapping imported; admin list and both CSV downloads work; concurrency and production access restrictions checked. No function errors reported, Netlify/OpenAI usage is fine, and the Netlify environment sets the allowance to 200. Live AI is implemented; a newcomer-facing visual overview is requested. |
 
 For code changes, run npm.cmd test and npm.cmd run build, then check the affected browser behavior in both conditions. npm.cmd run ai:check makes three billable calls; adding -- --full makes 12. The broader check is available but has no recorded passing run here. No new live calls or test runs were needed for this documentation-only consolidation.
 
@@ -91,4 +82,4 @@ Targeted browser checks with substitutes: reactive entry/treadmill and stage rec
 
 Runtime dependency audit (`npm audit --omit=dev`) reports zero vulnerabilities. The development-only Netlify packaging validator currently brings six moderate transitive advisories; review its future updates separately from the classroom runtime.
 
-Human setup remains: authenticated access to the existing Netlify site, connect/deploy this branch, enter server-only secrets/runtime settings, import pilot mappings, and verify overlapping hosted sessions, bundled reference loading, production routes, exports and account usage. The dashboard was observed at login; no actual deployment or hosted live checks were observed. Prior learning validation remains accepted. Detailed analytics, quizzes and optional tuning are deferred.
+Hosted verification on 1 December is recorded in the evidence table above. Completed participants can currently start another attempt; this is accepted for the pilot, with a pre-study restriction tracked in [open items](./open-items.md).

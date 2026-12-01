@@ -4,7 +4,7 @@ Status: revised treadmill motion and presentation approved by the designer. The 
 
 Open [the demonstration](./prototype/treadmill.html) directly in a browser. It needs no installation or server. Confirm the descriptions beside the ball and treadmill, drop the ball, submit a prediction, and select **Reveal what happens**. After the reveal, change belt settings and use the single **Run again** button.
 
-This archived standalone preview documents the early motion milestone. The complete development activity is now available through the local application; see [README.md](./README.md). No live evaluator or tutor model is connected. The standalone preview accepts nonempty text predictions locally; the current application records one of three direction buttons, without evaluation. Subsequent working-activity feedback also adds one faint previous-run path and apex shadow to the application for comparison; the archived preview still replaces the path entirely. The numerical model below is unchanged.
+This archived standalone preview documents the early motion milestone. The complete development activity is now available through the local application; see [README.md](./README.md). No live evaluator or tutor model is connected to this archived standalone preview; the current application has working live AI integration. The standalone preview accepts nonempty text predictions locally; the current application records one of three direction buttons, without evaluation. Subsequent working-activity feedback also adds one faint previous-run path and apex shadow to the application for comparison; the archived preview still replaces the path entirely. The numerical model below is unchanged.
 
 ## Motion and coordinate convention
 
@@ -61,7 +61,7 @@ Representative rightward runs, in model coordinates:
 | 8 | 2.286 | 0.277 | -0.422 | 3.976 |
 | 10 | 2.857 | 0.334 | -0.630 | 4.014 |
 
-The UI was checked for both scene-anchored setup confirmations, prediction locking and explicit reveal, replay/merge, playback control locks, and repeated runs. Prediction draws focus to the task card with a distinct border and keyboard focus. Primary blue identifies interactive controls; teal identifies activity flow and the current prediction task. These checks assess the prototype's behavior; designer review is still needed to assess whether the visible sequence is suitable for learning.
+The UI was checked for both scene-anchored setup confirmations, prediction locking and explicit reveal, replay/merge, playback control locks, and repeated runs. Prediction draws focus to the task card with a distinct border and keyboard focus. Primary blue identifies interactive controls; teal identifies activity flow and the current prediction task. These checks assess the prototype's behavior; designer review was still outstanding at that checkpoint and has since been accepted, as recorded above.
 
 After the review revisions, browser checks confirmed that confirmations work in either order, belt and ball remain stationary together at prediction and at the apex, and both direction controls are disabled during playback. Frame-by-frame checks in rightward and leftward runs confirmed matching rendered rim and belt travel (within floating-point rounding). At a 390 px viewport, both callouts remain inside the scene, the prediction task scrolls into view when prompted, and the page has no horizontal overflow. The 82-trajectory numerical check was repeated after shortening contact.
 
@@ -71,8 +71,8 @@ NASA Glenn's [Ideal Lift of a Spinning Ball](https://www1.grc.nasa.gov/beginners
 
 ## Carry-forward decisions
 
-- Approved: restrained academic interface; English; separate formula simulation controls and response fields; four-minute task-wide skip thresholds paused while the tab is hidden; developer-configured Short / Balanced / Extended tutor thinking allowance, initially Balanced.
+- Approved: restrained academic interface; English; separate formula simulation controls and response fields; task-wide skip thresholds paused while the tab is hidden (now six minutes for treadmill and four minutes for formula); developer-configured Short / Balanced / Extended tutor thinking allowance, initially Balanced.
 - Requested flow additions: participant key entry, then pre-test placeholder, treadmill, introduction, formula exploration, then post-test placeholder. Quiz content will be supplied later.
-- Participant keys will determine support condition on the server. Each session receives a random ID. Study-data recording is deferred. Key issuance/reuse policy can be settled when entry is implemented; it does not block the motion review.
+- Implemented since this checkpoint: server-assigned support conditions, stable participant IDs, distinct attempt IDs, key generation/import and minimum hosted records/CSV exports. Detailed study-data recording remains future work; see [open items](./open-items.md).
 - Approved at the motion checkpoint: the revised treadmill numerical/display settings and presentation above.
-- The working activity, formula display defaults, and instructional presentation have since been accepted. Scientific reference alignment and the operational interpretation of the tutor thinking allowance remain part of the separate AI-integration work. Live AI remains disabled.
+- The working activity, formula display defaults, and instructional presentation have since been accepted. Live AI and physics-reference grounding are implemented and accepted for version one. Further review of the tutor thinking allowance is optional experience tuning. Netlify hosting is set up and working, confirmed by the user on 1 December 2026.

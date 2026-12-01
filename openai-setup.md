@@ -1,6 +1,6 @@
 # Connect the activity to OpenAI
 
-This guide describes local OpenAI operation. For implemented Netlify hosting, production secrets, mapping imports and CSV exports, follow the [deployment guide](./hosting-guide.md). The default is now 200 attempted live calls per session, with durable hosted reservations and reached-limit evidence. The private local `.env` was not read or changed: change any existing 40-call override to 200 yourself and restart. The user accepts live learning behavior for version one.
+This guide owns local OpenAI setup and checks. For production configuration and administration use the [hosting guide](./hosting-guide.md); for AI implementation details and recorded evidence use [integration notes](./integration-notes.md).
 
 The prototype connects the two existing AI roles using **gpt-6-luna** with
 **reasoning.effort = low**. The website sends learner input to your local Node
@@ -128,7 +128,7 @@ The approved numerical physics, interface, timers and progression are preserved.
 The user has reviewed the live experience and accepts it for the first classroom
 version; optional tuning can follow later. Quizzes and detailed data collection
 follow the hosting milestone in [the plan](./hosting-plan.md).
-The ordinary local API binds to localhost and uses memory-only storage. Hosted functions use private site-wide Blobs and disable demo keys/developer endpoints. The per-session cap is not an account-wide spending control. Production still requires the human setup and hosted checks in the [deployment guide](./hosting-guide.md).
+The ordinary local API binds to localhost and uses memory-only storage. Hosted functions use private site-wide Blobs and disable demo keys/developer endpoints. The per-session cap is not an account-wide spending control. Production hosting is set up and working by user report. The [deployment guide](./hosting-guide.md) remains the operation reference; verification evidence is recorded in [integration notes](./integration-notes.md).
 
 ## Official references
 

@@ -1,6 +1,6 @@
 # Deploy and run the classroom activity
 
-The hosting code is implemented. Deployment to the existing Netlify site still requires account access and server secrets. No deployed URL or hosted test is claimed here. Use Node **24.x** (local verification: 24.13.1); Node 22.18+ also runs local development.
+The user confirmed on 1 December 2026 that Netlify hosting is set up and working. The deployment steps below are an operation/redeployment reference, not outstanding initial setup. Verification evidence is recorded in [integration notes](./integration-notes.md); no production URL has been recorded here. Use Node **24.x** (local verification: 24.13.1); Node 22.18+ also runs local development.
 
 ## What runs where
 
@@ -41,13 +41,13 @@ At `/admin`, select **Import participant mapping** and upload `participants.loca
 
 The activity URL is `/`. `/admin` is for researchers. `/developer` and `/api/developer` are unavailable on the hosted function; demo keys cannot start hosted sessions. Participants need internet and **one tab per attempt**. Different keys can run simultaneously. A participant ID stays the same when a key is reused, but each entry creates a new **session ID** (attempt). Exclude duplicates manually using session IDs. Same-tab refresh normally keeps progress; do not promise recovery after an interruption or across devices.
 
-## Pilot before distributing real keys
+## Pilot checklist for future deployments
 
 Use separate pilot keys, one reactive and one proactive, in two browser profiles. Overlap their sessions: enter keys, check different answers, request reactive help and allow proactive help/wait. Confirm the correct condition, separate session/participant IDs, independent history/counts, and no reactive Help buttons in the proactive condition. Refresh one tab after completed requests to check that authentication survives another function invocation. Confirm `/developer` fails and demo keys are rejected.
 
 In a logged-out admin page, session lists/imports/exports must fail. Log in to `/admin`, refresh the list and download both CSVs. Open them in Excel or import into Google Sheets and verify the pilot rows and multiline answers. Do not make 200 live calls to test the cap: automated tests use a small cap and mocked providers. Existing tests preserve the approved rubrics, controls, physics and timers; no new learning-validation gate is required.
 
-Only local/emulated overlapping sessions have been verified so far. The hosted overlap, live physics loading, request duration, account usage and production route checks above remain human/account-access checks.
+The user has checked the hosted pilot mapping, admin session list, both CSV downloads, concurrent participation and production access restrictions. No function errors were reported and Netlify/OpenAI usage is fine. The Netlify environment explicitly sets the call allowance to 200. This checklist remains useful for future deployments; it does not imply every sub-check was individually reported.
 
 Local checks: `npm.cmd test`, `npm.cmd run build`, `npm.cmd run hosting:check`. The last command checks Netlify packaging and runs the packaged function with local Blobs and external requests blocked. TypeScript 6 is pinned because the packaging parser currently fails with TypeScript 7’s native API.
 
@@ -81,6 +81,6 @@ Each attempt allows **200 attempted live provider calls** by default. Failed cal
 
 For free local substitutes, use `AI_MODE=development`, then `npm.cmd run dev`, and open `http://127.0.0.1:5173/`. Local `/admin` works if you set `ADMIN_SECRET` locally. Ordinary local development uses memory-only storage and loses server records on restart; hosted functions always use Blobs with no memory fallback. To preview the built local site, run `npm.cmd run build`, then `npm.cmd start` and open `http://127.0.0.1:3001/`. Existing demo keys work locally when developer tools are enabled.
 
-**The private local `.env` was not read or changed for this work.** If it already sets `OPENAI_MAX_CALLS_PER_SESSION=40`, change that override yourself to `200` and restart. A terminal environment override also takes precedence. The shareable [.env.example](./.env.example) now uses 200. Local secrets are not automatically copied to Netlify.
+For local overrides, use the settings in [.env.example](./.env.example) and restart after changes. Terminal environment values take precedence over the local environment file. Local secrets are not automatically copied to Netlify.
 
-Remaining setup: sign in/select the existing site, connect/deploy the implementation branch, enter production secrets/runtime variables, import pilot keys, run the overlapping hosted checks, inspect usage and privately retain exports. Quizzes, detailed analytics and optional tuning follow hosting. Freeze the activity before real recruitment.
+Initial hosting setup is complete by user report. Privately retain exports. Future work and the planned restriction on restarting completed participation are tracked in [open items](./open-items.md). Freeze the activity before real recruitment.
