@@ -151,7 +151,8 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 .belt-speed-output { display: block; float: none; text-align: right; font-size: 13px; }
 .treadmill-scene .controls { margin: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0 0 9px 9px; box-shadow: none; }
 .treadmill-scene .repeat-run { position: absolute; top: 16px; right: 16px; z-index: 1; }
-.treadmill-scene .ball-callout { top: 0; }
+.treadmill-scene .ball-callout { top: calc(var(--release-ball-bottom) + 12px); left: 50%; right: auto; transform: translateX(-50%); }
+.treadmill-scene .ball-callout::before { top: -6px; left: calc(50% - 5px); transform: rotate(135deg); }
 .next-run-note { margin: 12px 0 0; font-size: 12px; }
 .simulation-announcement { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
@@ -209,13 +210,13 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 .parameter-control .help-anchor.reactive.preparing { left: 8px; right: 8px; justify-content: flex-end; }
 .parameter-control .help-anchor.reactive.preparing .guidance-status { white-space: normal; font-size: 11px; }
 .parameter-control:has(.help-anchor.reactive.preparing) { padding-top: 58px; }
-.parameter-control, .parameter-control:has(.help), .parameter-control:has(.help-anchor.reactive.preparing) { display: grid; grid-template-rows: minmax(76px, 1fr) auto 28px; gap: 6px; padding-top: 15px; }
+.discovery-control, .discovery-control:has(.help), .discovery-control:has(.help-anchor.reactive.preparing) { display: grid; grid-template-rows: minmax(76px, 1fr) auto 28px; gap: 6px; padding-top: 15px; }
 .parameter-heading { align-content: start; }
 .parameter-control:has(.help) .parameter-heading { padding-top: 28px; }
 .parameter-control:has(.help-anchor.reactive.preparing) .parameter-heading { padding-top: 43px; }
 .parameter-control output { font-size: 18px; font-weight: 600; text-align: center; color: var(--parameter); min-height: 28px; white-space: nowrap; }
-.parameter-control:has(output:not(:empty)) input,
-.parameter-control:has(output:not(:empty)) output { position: relative; top: -12px; }
+.discovery-control:has(output:not(:empty)) input,
+.discovery-control:has(output:not(:empty)) output { position: relative; top: -12px; }
 .parameter-notation { white-space: nowrap; }
 .parameter-notation sub { font-size: .65em; }
 .formula-result { white-space: nowrap; color: #28625b; }
@@ -224,21 +225,26 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 .formula-explore h2 { margin: 0 0 8px; font-size: 18px; }
 .formula-explore p { font-size: 14px; margin: 0; line-height: 1.6; }
 .formula-review .parameter-controls { grid-template-columns: 1fr; margin-top: 0; gap: 10px; }
-.formula-review .parameter-control { grid-template-rows: auto auto auto auto; gap: 3px; padding: 8px 12px; }
+.review-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 12px;
+}
+.formula-review .parameter-heading,
+.formula-review .parameter-description { grid-column: 1 / -1; }
 .formula-review .parameter-control label { min-height: 0; margin: 0; font-size: 14px; }
-.formula-review .parameter-control:has(output:not(:empty)) input,
-.formula-review .parameter-control:has(output:not(:empty)) output { top: 0; }
-.formula-review .parameter-control input { margin: 16px 0 1px; }
+.formula-review .parameter-control input { margin: 0; min-width: 0; }
+.formula-review .parameter-control output { min-height: 0; font-size: 16px; text-align: right; }
 .parameter-description { margin: 0; font-size: 12px; line-height: 1.45; }
-.formula-complete .formula { padding: 20px 12px; gap: 6px; }
-.formula-complete .formula>div { font-size: clamp(20px, 2vw, 30px); gap: 5px; }
 .formula-complete .formula-term { font-size: inherit; min-width: 0; }
-.formula-complete .formula-calculation { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-items: center; gap: 16px 8px; font-size: clamp(16px, 1.45vw, 22px); }
-.formula-complete .formula-calculation>.formula-expression { justify-content: flex-start; flex-wrap: wrap; font-size: inherit; gap: 5px; }
-.formula-calculation .formula-term { padding: 3px 0; white-space: nowrap; }
-.formula-calculation .formula-result { margin-left: auto; }
-.formula-calculation .formula-values { grid-column: 3; }
-.formula-calculation .formula-equals { text-align: center; }
+.formula-complete .formula-calculation { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 18px 12px; font-size: clamp(20px, 2.25vw, 34px); }
+.formula-calculation>.formula-expression { justify-content: flex-start; flex-wrap: wrap; font-size: inherit; gap: 0 6px; }
+.formula-calculation>.formula-values { font-size: clamp(16px, 1.75vw, 25px); }
+.formula-calculation .formula-term { padding: 0; }
+.formula-calculation .formula-factor { white-space: nowrap; }
+.formula-calculation .formula-equals { grid-column: 2; text-align: center; }
 .treadmill-scene>.guidance-heading { padding: 12px 16px 0; }
 .scene-guidance:has(>.help-anchor:empty) { display: none; }
 .parameter-control:has(.help-anchor.preparing), .treadmill-control:has(.help-anchor.preparing), .answer-card:has(.help-anchor.preparing), .guidance-heading:has(>.help-anchor.preparing) { outline: 2px solid #a765b7; outline-offset: 4px; border-radius: 7px; }

@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { buildRun, configuration, sample } from '../physics/treadmill.js';
 import type { BallState, Run } from '../physics/treadmill.js';
 import type { TreadmillPhase } from '../shared/contracts.ts';
@@ -13,6 +13,8 @@ interface Props {
 }
 const display = { originX: 380, beltY: 430, pixelsPerMetre: 76, horizontalGain: 2.5,
   ballRadius: 12, playbackRate: 0.55, beltPixelsPerMetre: 22, maximumCompression: 0.04 };
+const sceneTop = 60, sceneHeight = 430;
+const releaseBallBottom = display.beltY - (configuration.releaseHeight - configuration.radius) * display.pixelsPerMetre;
 
 export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(props, ref) {
   const root = useRef<HTMLDivElement>(null);
@@ -126,9 +128,9 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
     return () => { cancelAnimationFrame(frameId); container.removeEventListener('repeat-run', repeat); };
   }, []);
   return <div ref={root} className="simulation">
-    <div className="scene treadmill-scene"><div className="guidance-heading scene-guidance"><h2>Treadmill simulation</h2>{props.sceneHelp}</div><div className="scene-viewport">
+    <div className="scene treadmill-scene"><div className="guidance-heading scene-guidance"><h2>Treadmill simulation</h2>{props.sceneHelp}</div><div className="scene-viewport" style={{ '--release-ball-bottom': `${100 * (releaseBallBottom - sceneTop) / sceneHeight}%` } as CSSProperties}>
       {explored && <button className="repeat-run" disabled={playing} onClick={() => root.current?.dispatchEvent(new Event('repeat-run'))}>Run again</button>}
-      <svg viewBox="0 60 760 430" role="img" aria-label="Ball and treadmill simulation. Motion is exaggerated for teaching.">
+      <svg viewBox={`0 ${sceneTop} 760 ${sceneHeight}`} role="img" aria-label="Ball and treadmill simulation. Motion is exaggerated for teaching.">
         <defs>
           <pattern id="belt-pattern" width="48" height="28" patternUnits="userSpaceOnUse"><path d="M0 1L-8 27M48 1L40 27" stroke="#a3b9ac" strokeWidth="2" /></pattern>
           <clipPath id="belt-clip"><rect x="70" y="430" width="620" height="28" rx="14" /></clipPath>

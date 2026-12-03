@@ -18,6 +18,15 @@ import { GuidanceDialog } from './components/GuidanceDialog.tsx';
 import { Assessment, AssessmentCompletion } from './components/Assessment.tsx';
 import { Developer } from './Developer.tsx';
 
+function recordAnswer(state: ActivityState, id: FieldId, answer: Answer): ActivityState {
+  return { ...state, answers: { ...state.answers, [id]: answer } };
+}
+
+function parameterValue(id: keyof typeof parameters, value: number) {
+  const unit = parameters[id].unit;
+  const digits = id === 'area' ? 4 : id === 'v' ? 2 : 3;
+  return [value.toFixed(digits), unit].filter(Boolean).join('\u00a0');
+}
 export function App() {
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [state, setState] = useState<ActivityState | null>(null);
@@ -33,6 +42,7 @@ export function App() {
   const tutorFocus = useRef<HTMLElement | null>(null);
   const checking = useRef(new Set<FieldId>());
   const developer = location.pathname === '/developer';
+  const developerNavigation = import.meta.env.DEV && session?.developerEnabled === true;
   const activeTask = state ? taskKey(state) : null;
   useEffect(() => {
     const typing = (event: Event) => {
@@ -166,10 +176,13 @@ export function App() {
         if (!value || value.answers[id].revision !== result.revision) return value;
         const task = taskKey(value);
         const changed = addInteraction(value, 'check', id, result.accepted ? 'accepted' : 'not accepted');
-        return { ...changed, bubble: result.accepted && changed.bubble?.target === id ? null : changed.bubble,
+        return recordAnswer({
+          ...changed, bubble: result.accepted && changed.bubble?.target === id ? null : changed.bubble,
           progressAt: result.accepted && task ? { ...value.progressAt, [task]: value.timers[task] } : value.progressAt,
-          answers: { ...value.answers, [id]: { ...value.answers[id], status: result.accepted ? 'accepted' : 'editable', checks: value.answers[id].checks + 1,
-            feedback: result.accepted ? (id === 'prediction' ? 'Prediction recorded.' : '') : result.feedback || 'Describe what you observed a little more precisely.' } } };
+        }, id, {
+          ...value.answers[id], status: result.accepted ? 'accepted' : 'editable', checks: value.answers[id].checks + 1,
+          feedback: result.accepted ? (id === 'prediction' ? 'Prediction recorded.' : '') : result.feedback || 'Describe what you observed a little more precisely.',
+        });
       });
     } catch (error) { updateAnswer(id, { status: 'editable', feedback: (error as Error).message }); }
     finally { checking.current.delete(id); }
@@ -180,8 +193,9 @@ export function App() {
       const task = taskKey(current);
       if (!task || task === 'prediction' || current.timers[task] < taskRevealSeconds(session.skipSeconds, task) * 1000) return current;
       const example = id === 'explanation' ? explanationExample : parameters[id as keyof typeof parameters].example;
-      return { ...addInteraction(current, 'reveal', id, 'example'), bubble: current.bubble?.target === id ? null : current.bubble,
-        answers: { ...current.answers, [id]: { ...current.answers[id], status: 'revealed', example, feedback: '' } } };
+      return recordAnswer({
+        ...addInteraction(current, 'reveal', id, 'example'), bubble: current.bubble?.target === id ? null : current.bubble,
+      }, id, { ...current.answers[id], status: 'revealed', example, feedback: '' });
     });
   }
   function go(stage: Stage, animatePalette = false) {
@@ -193,7 +207,7 @@ export function App() {
     setTutorError(null);
   }
   function developerStep(direction: -1 | 1) {
-    if (!session?.developerEnabled || !state) return;
+    if (!developerNavigation || !state) return;
     const stage = stages[stages.indexOf(state.stage) + direction];
     if (!stage) return;
     setMotionBusy(false); setReady(false);
@@ -231,19 +245,20 @@ export function App() {
   const stageLabel = !state ? 'Participant entry' : ({ pretest: 'Pre-test', treadmill: 'Treadmill', introduction: 'Introduction', formula: 'Formula exploration', posttest: 'Post-test', evaluation: 'Questionnaire' })[state.stage];
   const stages: Stage[] = ['pretest', 'treadmill', 'introduction', 'formula', 'posttest', 'evaluation'];
   const count = state ? parameterOrder.filter(id => resolved(state.answers[id])).length : 0;
-  const formulaComplete = count === 4;
+  const allParametersResolved = count === parameterOrder.length;
+  const formulaComplete = allParametersResolved && state?.formulaExploring;
   const densityTerm = state && resolved(state.answers.rho) ? 'ρ' : '?';
   function parameterControls() {
     if (!state) return null;
     return <div className="parameter-controls">{parameterOrder.map(id => {
       const p = parameters[id], known = resolved(state.answers[id]);
-      return <div className="parameter-control" key={id} style={{ '--parameter': p.color } as CSSProperties}>
+      return <div className={formulaComplete ? "parameter-control review-control" : "parameter-control discovery-control"} key={id} style={{ '--parameter': p.color } as CSSProperties}>
         <div className="parameter-heading"><label htmlFor={`slider-${id}`}>{known ? p.name : `Parameter ${p.number}`}</label>{!known && help(`slider-${id}`)}</div>
-        <input id={`slider-${id}`} type="range" min="0" max="100" step="1" value={Math.round(normalized(id, state.parameters[id]) * 100)} aria-describedby={formulaComplete ? `meaning-${id}` : undefined} aria-valuetext={known ? `${state.parameters[id].toFixed(id === 'area' ? 3 : 2)} ${p.unit}` : undefined} onChange={event => {
+        <input id={`slider-${id}`} type="range" min="0" max="100" step="1" value={Math.round(normalized(id, state.parameters[id]) * 100)} aria-describedby={formulaComplete ? `meaning-${id}` : undefined} aria-valuetext={known ? parameterValue(id, state.parameters[id]) : undefined} onChange={event => {
           const next = p.min + Number(event.target.value) / 100 * (p.max - p.min);
           setState(value => value ? { ...addInteraction(value, 'slider', `slider-${id}`, next.toFixed(3)), parameters: { ...value.parameters, [id]: next } } : value);
         }} />
-        <output htmlFor={`slider-${id}`}>{known && <><ParameterSymbol id={id} /> = {state.parameters[id].toFixed(id === 'area' ? 3 : 2)} {p.unit}</>}</output>
+        <output htmlFor={`slider-${id}`}>{known && <><ParameterSymbol id={id} /> = {formulaComplete ? parameterValue(id, state.parameters[id]) : `${state.parameters[id].toFixed(id === 'area' ? 3 : 2)} ${p.unit}`}</>}</output>
         {formulaComplete && <p id={`meaning-${id}`} className="parameter-description">{p.example}</p>}
       </div>;
     })}</div>;
@@ -268,7 +283,7 @@ export function App() {
     <div className="progress" role="progressbar" aria-label="Activity progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress}%` }} /></div>
     {tutorBusy && <span className="simulation-announcement" role="status">Preparing guidance. Please wait.</span>}
     <main className={assessmentPhase && !developer ? 'assessment-page' : undefined} inert={tutorBusy !== null} aria-busy={tutorBusy !== null}>
-      {session && state && !developer && <header className="activity-header"><h1 tabIndex={-1}>{state.stage === 'treadmill' ? 'Treadmill exploration' : state.stage === 'formula' ? 'Magnus Force Formula' : stageLabel}</h1>{session.developerEnabled && <nav className="developer-navigation" aria-label="Developer page navigation"><button className="quiet" disabled={state.stage === stages[0]} onClick={() => developerStep(-1)}>Previous</button><button className="quiet" disabled={state.stage === stages[stages.length - 1]} onClick={() => developerStep(1)}>Next</button></nav>}</header>}
+      {session && state && !developer && <header className="activity-header"><h1 tabIndex={-1}>{state.stage === 'treadmill' ? 'Treadmill exploration' : state.stage === 'formula' ? 'Magnus Force Formula' : stageLabel}</h1>{developerNavigation && <nav className="developer-navigation" aria-label="Developer page navigation"><button className="quiet" disabled={state.stage === stages[0]} onClick={() => developerStep(-1)}>Previous</button><button className="quiet" disabled={state.stage === stages[stages.length - 1]} onClick={() => developerStep(1)}>Next</button></nav>}</header>}
       {serviceError && <p className="feedback" role="alert">{serviceError}</p>}
       {loading ? <p role="status">Loading session…</p> : developer ? <Developer session={session} /> : !session || !state ? <section className="entry card"><h1>Enter your key</h1><form onSubmit={event => { event.preventDefault(); void enter(); }}><p>This is the same 5-digit key you entered in the Google form before.</p><label htmlFor="participant-key">Participant key</label><input id="participant-key" value={key} autoComplete="off" autoCapitalize="off" aria-invalid={!!entryError} aria-describedby={entryError ? "entry-error" : undefined} onChange={event => setKey(event.target.value)} disabled={entering} /><button disabled={!key.trim() || entering}>{entering ? 'Opening session…' : 'Start experiment'}</button>{entryError && <p id="entry-error" className="feedback entry-error" role="alert">{entryError}</p>}</form></section> : <>
         {state.stage === 'pretest' && (state.assessments.pretest.submitted
@@ -290,14 +305,26 @@ export function App() {
 
           {formulaComplete ? <div className="formula formula-calculation" aria-label="Magnus force formula">
             <span className="force-symbol">F<sub>Magnus</sub></span><span className="formula-equals">=</span>
-            <div className="formula-expression"><span className="formula-term" style={{ '--parameter': parameters.cl.color } as CSSProperties}><ParameterSymbol id="cl" /></span><span>· ½ ·</span><span className="formula-term" style={{ '--parameter': parameters.rho.color } as CSSProperties}><ParameterSymbol id="rho" /></span><span>·</span><span className="formula-term" style={{ '--parameter': parameters.v.color } as CSSProperties}>v<sup>2</sup></span><span>·</span><span className="formula-term" style={{ '--parameter': parameters.area.color } as CSSProperties}><ParameterSymbol id="area" /></span></div>
-            <span aria-hidden="true" /><span className="formula-equals">=</span>
-            <div className="formula-expression formula-values"><span className="formula-term" style={{ '--parameter': parameters.cl.color } as CSSProperties}>{state.parameters.cl.toFixed(2)}</span><span>· ½ ·</span><span className="formula-term" style={{ '--parameter': parameters.rho.color } as CSSProperties}>{state.parameters.rho.toFixed(2)}</span><span>·</span><span className="formula-term" style={{ '--parameter': parameters.v.color } as CSSProperties}>{state.parameters.v.toFixed(2)}<sup>2</sup></span><span>·</span><span className="formula-term" style={{ '--parameter': parameters.area.color } as CSSProperties}>{state.parameters.area.toFixed(3)}</span><span className="formula-result">= {magnusForce(state.parameters).toFixed(3)} N</span></div>
+            <div className="formula-expression">
+              <span>½</span>
+              {(['rho', 'cl', 'area', 'v'] as const).map(id => <span className="formula-factor" key={id}>· <span className="formula-term" style={{ '--parameter': parameters[id].color } as CSSProperties}><ParameterSymbol id={id} />{id === 'v' && <sup>2</sup>}</span></span>)}
+            </div>
+            <span className="formula-equals">=</span>
+            <div className="formula-expression formula-values">
+              <span>½</span>
+              {(['rho', 'cl', 'area', 'v'] as const).map(id => <span className="formula-factor" key={id}>· <span className="formula-term" style={{ '--parameter': parameters[id].color } as CSSProperties}>{id === 'v' ? <>({parameterValue(id, state.parameters[id])})<sup>2</sup></> : parameterValue(id, state.parameters[id])}</span></span>)}
+            </div>
+            <span className="formula-equals">≈</span><span className="formula-result">{magnusForce(state.parameters).toFixed(3)} N</span>
           </div> : <div className="formula" aria-label="Magnus force formula"><div><span className="force-symbol">F<sub>Magnus</sub></span> = <span className={`formula-term ${resolved(state.answers.cl) ? '' : 'masked'}`} style={{ '--parameter': parameters.cl.color } as CSSProperties}>{resolved(state.answers.cl) ? <>C<sub>L</sub></> : '?'}</span></div><div>· ½ · <span className={`formula-term ${resolved(state.answers.rho) ? '' : 'masked'}`} style={{ '--parameter': parameters.rho.color } as CSSProperties}>{densityTerm}</span></div><div>· <span className={`formula-term ${resolved(state.answers.v) ? '' : 'masked'}`} style={{ '--parameter': parameters.v.color } as CSSProperties}>{resolved(state.answers.v) ? <>v<sup>2</sup></> : '?'}</span></div><div>· <span className={`formula-term ${resolved(state.answers.area) ? '' : 'masked'}`} style={{ '--parameter': parameters.area.color } as CSSProperties}>{resolved(state.answers.area) ? 'A' : '?'}</span></div><div className="formula-result">= {magnusForce(state.parameters).toFixed(3)} N</div></div>}
           {formulaComplete && <div className="formula-explore"><h2>Explore again</h2><p>Play with the sliders again to see how each parameter affects the simulation and Magnus force. Finish when you feel you understand them.</p></div>}
           {!formulaComplete && resolved(state.answers.cl) && <p className="mapping-note">Spin is an illustrative cue for lift coefficient.</p>}
         </section>{formulaComplete ? <section className="formula-review" aria-label="Explore the discovered parameters">{parameterControls()}</section> : <section className="formula-task task card is-current" aria-label="Parameter discovery responses"><h2>Describe each parameter</h2><p>Experiment with the sliders, then identify the physical property each controls. Check each response separately.</p>{parameterOrder.map(id => <div className="parameter-answer" key={id} style={{ '--parameter': parameters[id].color } as CSSProperties}>{answer(id, `Parameter ${parameters[id].number}:`, eligible)}</div>)}{eligible && count < 4 && <p className="fallback-note">Example descriptions are now available for unresolved responses.</p>}</section>}</div>
-        <div className="formula-footer"><p role="status">{parameterOrder.filter(id => state.answers[id].status === 'accepted').length}/4 discovered{parameterOrder.some(id => state.answers[id].status === 'revealed') && ` · ${parameterOrder.filter(id => state.answers[id].status === 'revealed').length} revealed`}</p><button className="flow-action" disabled={!formulaComplete} onClick={() => go('posttest', true)}>{formulaComplete ? 'Finish learning experience' : 'Continue'}</button></div></>}
+        <div className="formula-footer"><p role="status">{parameterOrder.filter(id => state.answers[id].status === 'accepted').length}/4 discovered{parameterOrder.some(id => state.answers[id].status === 'revealed') && ` · ${parameterOrder.filter(id => state.answers[id].status === 'revealed').length} revealed`}</p>{formulaComplete
+          ? <button className="flow-action" onClick={() => go('posttest', true)}>Finish learning experience</button>
+          : <button className="flow-action" disabled={!allParametersResolved} onClick={() => {
+            setState(current => current ? { ...current, formulaExploring: true } : current);
+            window.scrollTo(0, 0);
+          }}>Next</button>}</div></>}
         {state.stage === 'posttest' && (state.assessments.posttest.submitted
           ? <AssessmentCompletion message="Your responses have been recorded." detail="What remains is a little questionnaire for you to fill out." action="Go to questionnaire" onContinue={() => go('evaluation')} />
           : state.posttestIntroPending

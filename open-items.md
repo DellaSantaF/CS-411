@@ -13,10 +13,7 @@ Add rough notes here whenever you try the application. Screenshots, exact wordin
 
 ### Notes to implement
 
-- FLOW-04: After discovering all formula parameters, add a little delay before transitioning to the last exploration setup so that the participants can realise they correctly identified the last parameter.
-- TREAD-01: Put the "this is a tennis ball" pop-up under the ball, not next to it. (with the triangle still pointing to the ball)
-- FORMULA-01: On the exploration page that shows once all parameters are discovered, share the width of the parameter boxes on the right between the slider and the  value display and bring them in one line. Give a little more space around the description of each parameter.
-- FORMULA-02: On the exploration page, display the Formula in a larger font, move the calculated Magnus Force value to a third line, and add the units next to the parameter values (except for the lift coefficient since this is a coefficient, right?). I want this to be the physically correct way of writing it down.
+- PHYSICS-01: Go over every screen and every explanation or parameter description and check it for physical correctness. You can take the magnus_effect_physics_reference.md file as a reference point, but don't hesitate to point out anything you think should be adjusted. DO NOT make any changes yet, but give me a list of suggested adjustments that I can review/approve first.
 
 ### Instructions for an implementing agent
 
@@ -25,6 +22,18 @@ When asked to implement notes, read this file, the [activity specification](./ac
 Example request: "Implement UX-01 and UX-03 from open-items.md" or "Implement all ready improvement notes from open-items.md."
 
 ### Completed improvement notes
+
+- **UI-01.** The header Previous/Next shortcuts require both a Vite development build and server-enabled developer tools. Verified that the production build hid the shortcuts in both conditions even when the mocked server enabled them. The development build showed the shortcuts with the server flag enabled and hid them with it disabled.
+- **UI-02.** The exploration cards use compact heading rows, keep the slider and live value side by side, and give the description the full card width. Verified the layout of all four cards in production Edge in both conditions.
+- **FLOW-04.** After all four parameters resolve, the final answer stays visible until the learner selects Next. Same-tab reload preserves progress before and after Next. Verified in production Edge with a mocked accepted Check in reactive and Reveal example in proactive, including waiting beyond the old delay and finishing to the post-test introduction.
+
+The production build and all 32 tests passed for UI-01, UI-02, and FLOW-04.
+
+- **TREAD-01.** The tennis-ball callout is centered under the ball with its pointer facing up. Verified the placement in Edge in both support conditions.
+- **FORMULA-01.** Each final exploration card puts its slider and value on the same row and gives the description more space. Verified the shared row in Edge in both support conditions.
+- **FORMULA-02.** The larger equation uses three rows for the symbolic expression, values with SI units, and the rounded force in newtons. The lift coefficient is dimensionless, and the square applies to the whole velocity quantity. Verified the aligned rows, velocity notation, and live force updates in Edge in both support conditions.
+
+The production build and all 32 tests passed for the preceding presentation changes. Browser checks used seeded progress and mocked API responses.
 
 - **FLOW-01.** A successful pre-test submission opens a thank-you screen with a centered **Start the learning experience** button. The production build and targeted assessment submission and restoration tests passed.
 - **FLOW-02.** Finishing formula exploration opens a thank-you screen with **Continue to the post-test**. The screen is retained on same-tab reload until the participant continues. The production build passed. Browser verification in the two support conditions was blocked by the headless browser connection.

@@ -8,6 +8,7 @@ export interface ActivityState {
   answers: Record<FieldId, Answer>; parameters: Record<ParameterId, number>;
   assessments: Record<AssessmentPhase, AssessmentProgress>;
   posttestIntroPending: boolean;
+  formulaExploring: boolean;
   evaluation: { page: 'instructions' | 'questions' | 'done'; answers: (number | null)[] };
   belt: { beltSpeed: number; direction: number }; lastRun: { beltSpeed: number; direction: number };
   previousRun: { beltSpeed: number; direction: number } | null;
@@ -48,6 +49,7 @@ export function initialState(session: SessionInfo): ActivityState {
     answers: Object.fromEntries(fields.map(id => [id, { text: '', status: 'editable', feedback: '', revision: 0, checks: 0 }])) as Record<FieldId, Answer>,
     assessments: restoreAssessments(null),
     posttestIntroPending: false,
+    formulaExploring: false,
     evaluation: { page: 'instructions', answers: Array(8).fill(null) },
     parameters: initialParameters(), belt: { beltSpeed: 8, direction: 1 }, lastRun: { beltSpeed: 8, direction: 1 }, previousRun: null,
     timers: { prediction: 0, explanation: 0, formula: 0 }, progressAt: { prediction: 0, explanation: 0, formula: 0 }, formulaIntroduced: false, exploredControls: [], interactions: [], bubble: null };
@@ -57,6 +59,7 @@ export function restoredState(session: SessionInfo): ActivityState {
   try {
     const value = JSON.parse(sessionStorage.getItem(activityStorage) ?? 'null') as ActivityState | null;
     if (!value || value.sessionId !== session.sessionId || !['pretest', 'treadmill', 'introduction', 'formula', 'posttest', 'evaluation'].includes(value.stage)) return fresh;
+    value.formulaExploring = value.formulaExploring === true;
     value.assessments = restoreAssessments(value.assessments);
     value.posttestIntroPending = value.posttestIntroPending === true && value.stage === 'posttest' && value.assessments.posttest.currentTask === 0;
     if (!value.evaluation || !['instructions', 'questions', 'done'].includes(value.evaluation.page) || !Array.isArray(value.evaluation.answers) || value.evaluation.answers.length !== 8 || !value.evaluation.answers.every(n => n === null || Number.isInteger(n) && n >= 1 && n <= 7)) value.evaluation = fresh.evaluation;
