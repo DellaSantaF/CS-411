@@ -13,8 +13,11 @@ Add rough notes here whenever you try the application. Screenshots, exact wordin
 
 ### Notes to implement
 
-- TESTS-05: In the pre- and posttest, in tasks 2 and 5, improve the representation of the formula and the given values with proper Latex-like rendering. Also make sure, the unit (Newtons) for the calculated results are to the right of the input field, not underneath.  
-- TESTS-06: Change the background color of the task box to 
+- FLOW-01: When submitting the last pretest answer, the in-between page is skipped. Make sure the thank you and pretest completion screen is kept and add a prominent button that says "Start the learning experience" in the center. 
+- FLOW-02: Between the last page of the learning experience (formula exploration) and the first posttest question, add a transitional page like the one mentioned in FLOW-01 that says thank you and lets the participant click a button to continue with the posttest.
+- FLOW-03: When transitioning from the pretest to the learning experience, and from the learning experience to the posttest, have the background color not change at once, but add a transition from the center outwards.
+- FLOW-04: After discovering all formula parameters, add a little delay before transitioning to the last exploration setup so that the participants can realise they correctly identified the last parameter.
+- TREAD-01: Put the "this is a tennis ball" pop-up under the ball, not next to it. (with the triangle still pointing to the ball)
 
 ### Instructions for an implementing agent
 
@@ -29,4 +32,12 @@ Example request: "Implement UX-01 and UX-03 from open-items.md" or "Implement al
 - **TESTS-02.** Removed the diagnostic line and put the requested instruction directly below the smaller, single-color title. Confirmed the wording and placement in both conditions.
 - **TESTS-03.** The task count appears once, at the right of the question title. Checked all six tasks in each test in both conditions.
 - **TESTS-04.** The top-edge bar advances as answers are confirmed. Checked every task, assessment exits and same-tab reload in both conditions, using developer navigation to reach the post-test. The production build and all 32 existing tests passed.
+- **TESTS-05.** Centered the Coulomb formula and arranged Task 2's MathML givens in a row below it, with a stacked unit fraction. Task 5 presents the given values only. In both tasks the force label sits above a row with the numeric input, newton unit, and confirmation button. The numeric inputs hide spinner buttons. Rendered markup checks passed for both phases.
+- **TESTS-06.** Set the task card background to white. Verified the shared CSS and production build.
+- **TESTS-07.** Styled the task counter in bold with `--assessment-orange`. Verified the counter markup on all six tasks in both phases and checked its CSS.
+- **TESTS-08.** Added a regular grid of 40 left-pointing blue airflow arrows behind each sphere. Verified the arrow count and direction in both phases and checked the shared grid CSS.
+- **TESTS-09.** Changed the post-test title to “What do you know now?” and verified the title for each phase across all six tasks.
+
+TESTS-05 through TESTS-09 validation: The production build and all 32 existing tests passed. Both support conditions use the same assessment component. The local browser debugging endpoint was unavailable, so in-browser layout checks in each condition remain unverified.
+
 - **EVAL-01:** Added the two-page UEQ-S after the post-test, with the artifact's instructions and items, full-width text, a background-free example, and right-aligned navigation. Responses are saved as session events. Validation: production build and 32 existing tests passed; targeted browser checks covered both conditions using developer navigation, missing-answer validation, and same-tab reload. Submission and export are covered by API tests.

@@ -3,6 +3,16 @@ import type { FormEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject
 import type { AssessmentPhase, AssessmentProgress, VectorCoordinates } from '../shared/contracts.ts';
 import './assessment.css';
 
+declare module 'react' {
+  namespace JSX {
+    interface IntrinsicElements extends Record<'mn' | 'mo' | 'mrow' | 'mfrac' | 'msub' | 'msup', HTMLAttributes<MathMLElement>> {
+      math: HTMLAttributes<MathMLElement> & { display?: 'block' | 'inline' };
+      mi: HTMLAttributes<MathMLElement> & { mathvariant?: 'normal' };
+      mspace: HTMLAttributes<MathMLElement> & { width: string };
+    }
+  }
+}
+
 const taskCount = 6;
 
 interface AssessmentProps {
@@ -85,8 +95,34 @@ function TextResponse({ value, onChange, label = 'YOUR RESPONSE' }: { value: str
   </>;
 }
 
-function QuestionContent({ task, draft, vector, onDraftChange, canvasRef, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: {
+function ForceResponse({ id, value, onChange, actions }: { id: string; value: string; onChange: (value: string) => void; actions: ReactNode }) {
+  return <>
+    <label className="assessment-field-label" htmlFor={id}>YOUR CALCULATED FORCE</label>
+    <div className="assessment-force-response">
+      <div className="assessment-force-value">
+        <input className="assessment-text-input" id={id} type="number" step="any" inputMode="decimal"
+          aria-describedby={`${id}-unit`} value={value} onChange={event => onChange(event.target.value)} />
+        <span id={`${id}-unit`} className="assessment-unit">newtons (N)</span>
+      </div>
+      {actions}
+    </div>
+  </>;
+}
+
+function SphereScene({ spinning = false }: { spinning?: boolean }) {
+  return <div className="assessment-sphere-scene" aria-hidden="true">
+    <div className="assessment-airflow">
+      {Array.from({ length: 40 }, (_, index) => <span key={index}>←</span>)}
+    </div>
+    {spinning
+      ? <span className="assessment-sphere assessment-sphere-spinning"><span>↺</span></span>
+      : <span className="assessment-sphere assessment-sphere-still" />}
+  </div>;
+}
+
+function QuestionContent({ task, draft, vector, onDraftChange, canvasRef, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, actions }: {
   task: number; draft: string; vector: VectorCoordinates | null; onDraftChange: (value: string) => void;
+  actions: ReactNode;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   onPointerDown: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
   onPointerMove: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
@@ -101,27 +137,51 @@ function QuestionContent({ task, draft, vector, onDraftChange, canvasRef, onPoin
     <span className="assessment-sr-only">{vector ? 'An arrow has been drawn.' : 'No arrow has been drawn yet.'}</span>
   </div>;
   if (task === 1) return <>
-    <div className="assessment-formula">F = k · |q₁ · q₂| / r²</div>
-    <div className="assessment-data-table">
-      <div><span>k</span><strong>8.99 × 10⁹ N·m²/C²</strong></div>
-      <div><span>q₁</span><strong>2 × 10⁻⁶ C</strong></div>
-      <div><span>q₂</span><strong>3 × 10⁻⁶ C</strong></div>
-      <div><span>r</span><strong>0.5 m</strong></div>
+    <div className="assessment-formula">
+      <math display="block">
+        <mi>F</mi><mo>=</mo><mi>k</mi><mo>⋅</mo>
+        <mfrac>
+          <mrow><mo>|</mo><msub><mi>q</mi><mn>1</mn></msub><mo>⋅</mo><msub><mi>q</mi><mn>2</mn></msub><mo>|</mo></mrow>
+          <msup><mi>r</mi><mn>2</mn></msup>
+        </mfrac>
+      </math>
     </div>
-    <label className="assessment-field-label" htmlFor="coulomb-answer">YOUR CALCULATED FORCE</label>
-    <input className="assessment-text-input" id="coulomb-answer" type="number" step="any" inputMode="decimal" value={draft} onChange={event => onDraftChange(event.target.value)} />
-    <span className="assessment-unit">newtons (N)</span>
+    <div className="assessment-data-grid">
+      <math>
+        <mi>k</mi><mo>=</mo><mn>8.99</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup>
+        <mspace width="0.45em" />
+        <mfrac className="assessment-math-unit">
+          <mrow><mi mathvariant="normal">N</mi><mo>⋅</mo><msup><mi mathvariant="normal">m</mi><mn>2</mn></msup></mrow>
+          <msup><mi mathvariant="normal">C</mi><mn>2</mn></msup>
+        </mfrac>
+      </math>
+      <math>
+        <msub><mi>q</mi><mn>1</mn></msub><mo>=</mo><mn>2</mn><mo>×</mo>
+        <msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup>
+        <mspace width="0.45em" /><mi mathvariant="normal" className="assessment-math-unit">C</mi>
+      </math>
+      <math>
+        <msub><mi>q</mi><mn>2</mn></msub><mo>=</mo><mn>3</mn><mo>×</mo>
+        <msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup>
+        <mspace width="0.45em" /><mi mathvariant="normal" className="assessment-math-unit">C</mi>
+      </math>
+      <math>
+        <mi>r</mi><mo>=</mo><mn>0.5</mn>
+        <mspace width="0.45em" /><mi mathvariant="normal" className="assessment-math-unit">m</mi>
+      </math>
+    </div>
+    <ForceResponse id="coulomb-answer" value={draft} onChange={onDraftChange} actions={actions} />
   </>;
   if (task === 2) return <>
-    <div className="assessment-sphere-comparison" role="img" aria-label="Two spheres moving from left to right. Sphere A is not spinning. Sphere B is spinning counterclockwise.">
+    <div className="assessment-sphere-comparison" role="img" aria-label="Two spheres moving from left to right with relative airflow pointing left. Sphere A is not spinning. Sphere B is spinning counterclockwise.">
       <div className="assessment-sphere-card">
-        <div className="assessment-sphere-card-label">SPHERE A / NO SPIN</div>
-        <div className="assessment-sphere-scene"><span className="assessment-motion-arrow" aria-hidden="true">→ → →</span><span className="assessment-sphere assessment-sphere-still" aria-hidden="true" /></div>
+        <div className="assessment-sphere-card-label">SPHERE A (no spin)</div>
+        <SphereScene />
         <div className="assessment-sphere-caption">Moving left to right</div>
       </div>
       <div className="assessment-sphere-card assessment-sphere-card-accent">
-        <div className="assessment-sphere-card-label">SPHERE B / COUNTERCLOCKWISE</div>
-        <div className="assessment-sphere-scene"><span className="assessment-motion-arrow" aria-hidden="true">→ → →</span><span className="assessment-sphere assessment-sphere-spinning" aria-hidden="true"><span>↺</span></span></div>
+        <div className="assessment-sphere-card-label">SPHERE B (counterclockwise spin)</div>
+        <SphereScene spinning />
         <div className="assessment-sphere-caption">Moving left to right + spinning</div>
       </div>
     </div>
@@ -129,10 +189,19 @@ function QuestionContent({ task, draft, vector, onDraftChange, canvasRef, onPoin
   </>;
   if (task === 3) return <TextResponse value={draft} onChange={onDraftChange} />;
   if (task === 4) return <>
-    <div className="assessment-parameter-list">m=4 kg, ρ=1.2 kg/m³, ω=180 rad/s, A=0.9 m², T=20 °C, v=23 m/s, r=0.25 m, C<sub>D</sub>=0.4, C<sub>L</sub>=0.3, g=9.81 m/s²</div>
-    <label className="assessment-field-label" htmlFor="force-answer">YOUR CALCULATED FORCE</label>
-    <input className="assessment-text-input" id="force-answer" type="number" step="any" inputMode="decimal" value={draft} onChange={event => onDraftChange(event.target.value)} />
-    <span className="assessment-unit">newtons (N)</span>
+    <ul className="assessment-parameter-list" role="list">
+      <li><i>m</i> = 4 kg</li>
+      <li><i>ρ</i> = 1.2 kg/m<sup>3</sup></li>
+      <li><i>ω</i> = 180 rad/s</li>
+      <li><i>A</i> = 0.9 m<sup>2</sup></li>
+      <li><i>T</i> = 20 °C</li>
+      <li><i>v</i> = 23 m/s</li>
+      <li><i>r</i> = 0.25 m</li>
+      <li><i>C</i><sub>D</sub> = 0.4</li>
+      <li><i>C</i><sub>L</sub> = 0.3</li>
+      <li><i>g</i> = 9.81 m/s<sup>2</sup></li>
+    </ul>
+    <ForceResponse id="force-answer" value={draft} onChange={onDraftChange} actions={actions} />
   </>;
   return <TextResponse value={draft} onChange={onDraftChange} />;
 }
@@ -244,12 +313,16 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
     'Two point charges interact in air. Use Coulomb’s law and the provided values to calculate the magnitude of the electric force. Enter a number; an estimate is okay.',
     'Imagine two identical spheres moving from left to right through still air at the same speed. Sphere A does not spin. Sphere B spins counterclockwise when viewed from the front. How does sphere B behave differently, and why?',
     'List the variables you think could affect the behavior or deflection of a spinning sphere moving through air. Use words, symbols, or both.',
-    'A ball moves through air. Use the symbols and values below to calculate the magnitude of the force acting on it due to its spin. Some listed parameters may not be needed.',
+    'A ball moves through air. Use the values below to calculate the magnitude of the force acting on it due to its spin. Some of the values may not be needed.',
     'An experiment measures a force on an object moving through a fluid. In Trial B, the fluid density is four times that in Trial A. The object is unchanged, and speed is the only other factor that changes. By what factor must the speed in Trial B be multiplied to keep the measured force the same? Explain your reasoning. If you think there is not enough information, say what is missing.',
   ][task];
+  const isForceTask = task === 1 || task === 4;
+  const answerButton = <button type="submit" disabled={submitting}>
+    {submitting ? 'Submitting…' : task === taskCount - 1 ? 'Finish test' : 'Confirm answer'}
+  </button>;
   return <div className="assessment-app">
     <section className="assessment-intro">
-      <h2>What do you already know?</h2>
+      <h2>{phase === 'posttest' ? 'What do you know now?' : 'What do you already know?'}</h2>
       <p>Answer these six questions based on your current understanding.</p>
     </section>
     <section className="assessment-panel card" aria-labelledby="assessment-question-title">
@@ -260,17 +333,13 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
             <span>Task {task + 1} / {taskCount}</span>
           </div>
           <p className="assessment-question-description">{description}</p>
-          <QuestionContent task={task} draft={progress.draft} vector={progress.vector}
+          <QuestionContent task={task} draft={progress.draft} vector={progress.vector} actions={isForceTask ? answerButton : null}
             onDraftChange={draft => onProgressChange({ ...progress, draft })}
             canvasRef={canvasRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
             onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} />
         </div>
         {error && <p className="assessment-error" role="alert">{error}</p>}
-        <div className="assessment-actions">
-          <button type="submit" disabled={submitting}>
-            {submitting ? 'Submitting…' : task === taskCount - 1 ? 'Finish test' : 'Confirm answer'}
-          </button>
-        </div>
+        {!isForceTask && <div className="assessment-actions">{answerButton}</div>}
       </form>
     </section>
   </div>;
