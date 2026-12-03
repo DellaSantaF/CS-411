@@ -14,10 +14,6 @@ Add rough notes here whenever you try the application. Screenshots, exact wordin
 
 ### Notes to implement
 
-  - AI-02: In the proactive condition, an AI guidance box should not pop up while the user is typing in an input field. Solve this by adding a minimum time (2 s) without typing activity before guidance shows, and don't let the user continue to type (block input) before they clicked away the pop-up.
-  - AI-03: In both conditions, when starting to generate a Tutor response, display that it's generating through a moving border glow animation in the colors of the AI-help button on the box it's generating the help for before displaying the pop-up. The pop-up should have a static border in the same colors.
-
-
 ### Instructions for an implementing agent
 
 When asked to implement notes, read this file, the [activity specification](./activity-specification.md), and the relevant [integration notes](./integration-notes.md). Implement the requested IDs; if the request says all ready notes, take those marked ready. Clarify material ambiguity, preserve unrelated behavior, and validate the affected flow in both support conditions. Record a short result and validation under each completed note, then move it below. Do not implement unrelated work-queue items without a request.
@@ -25,6 +21,15 @@ When asked to implement notes, read this file, the [activity specification](./ac
 Example request: "Implement UX-01 and UX-03 from open-items.md" or "Implement all ready improvement notes from open-items.md."
 
 ### Completed improvement notes
+
+- **AI-02: Delay proactive guidance while typing and block input until dismissal.**
+  - Implemented: proactive preparation waits for at least two seconds without typing and for text composition/checking to finish. All activity input is blocked during preparation and the guidance popup; wait/error releases it, and dismissal restores focus.
+  - Validation: production build and editor diagnostics passed. No browser checks, test suite or live AI calls, keeping testing minimal as requested.
+
+- **AI-03: Make guidance preparation visible and color guidance borders.**
+  - Implemented: Preparing guidance appears to the left of the reactive Help button with a spinning colored border. Proactive status appears beside the target heading. Preparation locks input in both conditions; guidance popups have a static border matching the AI button colors. Reduced-motion settings stop the animation. Interpreted the second occurrence of reactive in the original note as proactive.
+  - Validation: production build and editor diagnostics passed; both condition paths reviewed in code. Browser interactions remain unverified.
+
 
 - TREAD-02: Get rid of the label for what the dashed path is on the top of the treadmill simulation. Also remove the box with the exaggerated motion disclaimer and the current simulation state. Get rid of the horizonal lines in the background of the simulation, and crop the simulation window from the top to get rid of the exessive whitespace. Put the treadmill controls directly underneath the treadmill in the same box. Put the "run again button" in the top right corner of the simulation box.
   - Implemented: removed the previous-path label, background guide lines and visible state/disclaimer footer; cropped 60 SVG units from the top; placed controls directly below the treadmill inside its card and Run again at the top right. Preserved screen-reader state announcements, path comparison, teaching motion and playback locks. Desktop usability takes priority; mobile optimization is not a current requirement.

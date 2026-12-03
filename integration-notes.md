@@ -110,3 +110,11 @@ The treadmill scene now crops the top 60 SVG units, removes background guide lin
 Validation: production build and all 32 existing tests passed; no tests added. Every allowed speed's ascent remains below the crop, and the release position retains 12 SVG units of clearance above the ball. Browser verification in both support conditions remains unverified because the integrated browser failed to open and local Playwright is unavailable. No live AI calls were made. Desktop usability is the priority; mobile optimization is not a current requirement.
 
 TREAD-02 follow-up: removed the visible controls title and renamed the two labels to Treadmill direction/speed. The arrow now renders from selected settings rather than the recorded run: direction updates immediately and length scales with speed, without restarting ball or belt motion. No tests were run for this follow-up, as requested.
+
+## AI-02 and AI-03 - 3 December 2026
+
+Proactive tutor requests now require at least two seconds without text input/key activity and no active IME composition before preparation starts; pending answer checks also defer proactive preparation. The existing five-second scheduler and 45-second request interval still apply. The activity main element is inert during preparation; returned help transitions to the existing native modal input lock until dismissal. Wait/error releases input, and focus returns to the previous control. This prevents drafts changing between the proactive context snapshot and display.
+
+ContextHelp displays Preparing guidance to the left of the reactive button, animates its circular border, and highlights the target container with an AI-colored outline. Proactive status sits beside the target heading; scene targets also have anchors. Guidance dialogs use a static matching gradient border. Reduced-motion preferences disable border movement. The repeated reactive wording in AI-03 was interpreted as proactive for the title-adjacent status.
+
+Validation: production build (TypeScript and Vite) and editor diagnostics passed. Testing was kept minimal at the user's request; no test suite, browser interactions or live AI calls were run.

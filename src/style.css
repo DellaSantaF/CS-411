@@ -37,6 +37,7 @@ input:not([type=range]), select { font: inherit; color: #263c50; padding: 9px 11
 .help { color: #283f6c; background: linear-gradient(115deg, #e0edff, #eee0fb 58%, #d6f1eb) padding-box, linear-gradient(115deg, #5189c9, #a765b7, #3e9e98) border-box; border: 2px solid transparent; border-radius: 18px; padding: 6px 12px; font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 6px #665bb21b; }
 .help:hover:enabled { background: linear-gradient(115deg, #cfe3ff, #e8cffb 58%, #c4e9e2) padding-box, linear-gradient(115deg, #3c74b5, #9855ad, #2c8c86) border-box; }
 .help:disabled { opacity: .6; }
+.help.preparing:disabled { opacity: 1; }
 .help-anchor { display: flex; align-items: flex-end; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .help-anchor:empty { display: none; }
 .scene { overflow: visible; }
@@ -131,7 +132,7 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 @media (max-width: 600px) { .parameter-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }.parameter-control { padding: 12px; }.parameter-control label { min-height: 20px; }.parameter-control output { font-size: 11px; } }
 
 /* Modal bubbles occupy the top layer; the native backdrop blocks all other controls. */
-.guidance-dialog { position: fixed; width: min(360px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: visible; padding: 24px; border: 1px solid #8faac0; border-radius: 12px; background: #f5f9fd; color: #334f65; box-shadow: 0 12px 40px #25435b35; }
+.guidance-dialog { position: fixed; width: min(360px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: visible; padding: 24px; border: 2px solid transparent; border-radius: 12px; background: linear-gradient(#f5f9fd, #f5f9fd) padding-box, linear-gradient(115deg, #5189c9, #a765b7, #3e9e98) border-box; color: #334f65; box-shadow: 0 12px 40px #25435b35; }
 .guidance-dialog::backdrop { background: #223c5026; }
 .guidance-dialog p { margin: 12px 0 0; font-size: 14px; }
 .guidance-dialog .bubble-label, .guidance-dialog h2 { display: block; padding-right: 24px; }
@@ -160,5 +161,29 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 .formula sub { position: relative; top: .3em; vertical-align: baseline; line-height: 0; }
 .parameter-control label { display: block; padding-right: 0; min-height: 3.5em; line-height: 1.35; overflow-wrap: anywhere; }
 .parameter-control:has(.help) { padding-top: 43px; }
+
+/* A rotating border leaves the button glyph and preparation text still. */
+@property --guidance-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes guidance-border { to { --guidance-angle: 360deg; } }
+.help.preparing { background: linear-gradient(115deg, #e0edff, #eee0fb 58%, #d6f1eb) padding-box, conic-gradient(from var(--guidance-angle), #5189c9, #a765b7, #3e9e98, #e0edff, #5189c9) border-box; animation: guidance-border 1.2s linear infinite; }
+.help-anchor.preparing { flex-direction: row; align-items: center; }
+.help-anchor.preparing .guidance-status { white-space: nowrap; }
+.guidance-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 12px; }
+.guidance-heading h2, .guidance-heading .task-number { margin: 0; }
+.guidance-heading .help-anchor, .field-top .help-anchor { margin: 0; }
+.help-anchor.proactive { position: static; display: inline-flex; flex-direction: row; align-items: baseline; margin: 0; }
+.help-anchor.proactive:empty { display: none; }
+.control-heading:has(.help-anchor.proactive) { padding-right: 0; justify-content: flex-start; }
+.parameter-control:has(.help-anchor.proactive.preparing) label { min-height: 0; margin-bottom: 4px; }
+.parameter-control .help-anchor.proactive.preparing { margin-bottom: 8px; }
+.parameter-control .help-anchor.proactive .guidance-status { white-space: normal; }
+.parameter-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.parameter-control .help-anchor.reactive.preparing { left: 8px; right: 8px; justify-content: flex-end; }
+.parameter-control .help-anchor.reactive.preparing .guidance-status { white-space: normal; font-size: 11px; }
+.parameter-control:has(.help-anchor.reactive.preparing) { padding-top: 58px; }
+.treadmill-scene>.guidance-heading { padding: 12px 16px 0; }
+.scene-guidance:has(>.help-anchor:empty) { display: none; }
+.parameter-control:has(.help-anchor.preparing), .treadmill-control:has(.help-anchor.preparing), .answer-card:has(.help-anchor.preparing), .guidance-heading:has(>.help-anchor.preparing) { outline: 2px solid #a765b7; outline-offset: 4px; border-radius: 7px; }
+@media (prefers-reduced-motion: reduce) { .help.preparing { animation: none; } }
 
 @media (max-width: 480px) { .activity-header { align-items: flex-start; }.activity-header h1 { font-size: 17px; }.developer-navigation { gap: 5px; }.developer-navigation button { padding: 5px 7px; } }

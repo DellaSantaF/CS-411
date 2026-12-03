@@ -7,7 +7,7 @@ import type { TreadmillPhase } from '../shared/contracts.ts';
 type Belt = { beltSpeed: number; direction: number };
 export interface TreadmillPlayer { drop(): void; reveal(): void }
 interface Props {
-  initialPhase: TreadmillPhase; lastRun: Belt; previousRun: Belt | null; belt: Belt; directionHelp: ReactNode; speedHelp: ReactNode;
+  initialPhase: TreadmillPhase; lastRun: Belt; previousRun: Belt | null; belt: Belt; sceneHelp: ReactNode; directionHelp: ReactNode; speedHelp: ReactNode;
   onBelt(value: Belt): void; onRun(value: Belt): void; onReady(): void;
   onPrediction(): void; onFinished(): void;
 }
@@ -126,7 +126,7 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
     return () => { cancelAnimationFrame(frameId); container.removeEventListener('repeat-run', repeat); };
   }, []);
   return <div ref={root} className="simulation">
-    <div className="scene treadmill-scene"><div className="scene-viewport">
+    <div className="scene treadmill-scene"><div className="guidance-heading scene-guidance"><h2>Treadmill simulation</h2>{props.sceneHelp}</div><div className="scene-viewport">
       {explored && <button className="repeat-run" disabled={playing} onClick={() => root.current?.dispatchEvent(new Event('repeat-run'))}>Run again</button>}
       <svg viewBox="0 60 760 430" role="img" aria-label="Ball and treadmill simulation. Motion is exaggerated for teaching.">
         <defs>
@@ -154,8 +154,8 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
       {!confirmations.belt && <div className="scene-callout belt-callout"><p>This is a running treadmill.</p><button onClick={() => confirm('belt')} aria-label="Close treadmill description" className="quiet close-popup" title="Close">×</button></div>}
     </div><span className="simulation-announcement" role="status">{status}</span>
     {explored && <section className="controls" aria-label="Treadmill Controls"><div className="control-grid">
-      <div><div className="control-heading"><span className="control-label" id="direction-label">Treadmill direction</span>{props.directionHelp}</div><div className="direction-toggle" data-direction={props.belt.direction} role="group" aria-labelledby="direction-label"><span className="direction-thumb" aria-hidden="true" /><button disabled={playing} aria-pressed={props.belt.direction === -1} onClick={() => props.onBelt({ ...props.belt, direction: -1 })}>← Left</button><button disabled={playing} aria-pressed={props.belt.direction === 1} onClick={() => props.onBelt({ ...props.belt, direction: 1 })}>Right →</button></div></div>
-      <div><div className="control-heading"><label htmlFor="belt-speed">Treadmill speed</label>{props.speedHelp}</div><output className="belt-speed-output">{props.belt.beltSpeed.toFixed(1)} m/s</output><input id="belt-speed" disabled={playing} type="range" min="6" max="10" step="0.5" value={props.belt.beltSpeed} aria-valuetext={`${props.belt.beltSpeed} metres per second`} onChange={e => props.onBelt({ ...props.belt, beltSpeed: Number(e.target.value) })} /><div className="range-labels"><span>6 m/s</span><span>10 m/s</span></div></div>
+      <div className="treadmill-control"><div className="control-heading"><span className="control-label" id="direction-label">Treadmill direction</span>{props.directionHelp}</div><div className="direction-toggle" data-direction={props.belt.direction} role="group" aria-labelledby="direction-label"><span className="direction-thumb" aria-hidden="true" /><button disabled={playing} aria-pressed={props.belt.direction === -1} onClick={() => props.onBelt({ ...props.belt, direction: -1 })}>← Left</button><button disabled={playing} aria-pressed={props.belt.direction === 1} onClick={() => props.onBelt({ ...props.belt, direction: 1 })}>Right →</button></div></div>
+      <div className="treadmill-control"><div className="control-heading"><label htmlFor="belt-speed">Treadmill speed</label>{props.speedHelp}</div><output className="belt-speed-output">{props.belt.beltSpeed.toFixed(1)} m/s</output><input id="belt-speed" disabled={playing} type="range" min="6" max="10" step="0.5" value={props.belt.beltSpeed} aria-valuetext={`${props.belt.beltSpeed} metres per second`} onChange={e => props.onBelt({ ...props.belt, beltSpeed: Number(e.target.value) })} /><div className="range-labels"><span>6 m/s</span><span>10 m/s</span></div></div>
     </div><p className="next-run-note">Changes apply to the next run.</p></section>}
   </div></div>;
 });

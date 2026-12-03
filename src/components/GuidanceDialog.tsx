@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 export function GuidanceDialog({ children, close, anchor, label }: { children: ReactNode; close(): void; anchor?: HTMLElement | null; label: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const element = dialog.current!; element.showModal();
+    const element = dialog.current!; element.showModal(); element.focus({ preventScroll: true });
     const position = () => {
       if (!anchor) return;
       const rect = anchor.getBoundingClientRect(), bounds = element.getBoundingClientRect();
@@ -16,5 +16,5 @@ export function GuidanceDialog({ children, close, anchor, label }: { children: R
     position(); window.addEventListener('resize', position); window.addEventListener('scroll', position, true);
     return () => { window.removeEventListener('resize', position); window.removeEventListener('scroll', position, true); element.close(); };
   }, [anchor]);
-  return <dialog ref={dialog} className={`guidance-dialog ${anchor ? 'anchored' : ''}`} aria-label={label} onCancel={event => { event.preventDefault(); close(); }}><button className="quiet close-popup" aria-label="Close" autoFocus onClick={close}>×</button>{children}</dialog>;
+  return <dialog ref={dialog} tabIndex={-1} className={`guidance-dialog ${anchor ? 'anchored' : ''}`} aria-label={label} onCancel={event => { event.preventDefault(); close(); }}><button className="quiet close-popup" aria-label="Close" onClick={close}>×</button>{children}</dialog>;
 }

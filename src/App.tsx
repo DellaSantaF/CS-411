@@ -26,9 +26,28 @@ export function App() {
 
   const player = useRef<TreadmillPlayer>(null), latest = useRef(state); latest.current = state;
   const tutorPending = useRef(false), lastAssessment = useRef(Date.now()), lastFingerprint = useRef('');
+  const lastTyping = useRef(0), composing = useRef(false);
+  const tutorFocus = useRef<HTMLElement | null>(null);
   const checking = useRef(new Set<FieldId>());
   const developer = location.pathname === '/developer';
   const activeTask = state ? taskKey(state) : null;
+  useEffect(() => {
+    const typing = (event: Event) => {
+      if (event.target instanceof HTMLElement && event.target.matches('input:not([type=range]), textarea, [contenteditable=true]')) lastTyping.current = Date.now();
+    };
+    const start = (event: Event) => { composing.current = true; typing(event); };
+    const end = (event: Event) => { composing.current = false; typing(event); };
+    document.addEventListener('input', typing, true);
+    document.addEventListener('keydown', typing, true);
+    document.addEventListener('compositionstart', start, true);
+    document.addEventListener('compositionend', end, true);
+    return () => {
+      document.removeEventListener('input', typing, true);
+      document.removeEventListener('keydown', typing, true);
+      document.removeEventListener('compositionstart', start, true);
+      document.removeEventListener('compositionend', end, true);
+    };
+  }, []);
   useEffect(() => {
     if (!sessionStorage.getItem(tokenStorage)) { setLoading(false); return; }
     void api<SessionInfo>('session').then(info => { setSession(info); setState(restoredState(info)); }).catch(error => {
@@ -76,7 +95,9 @@ export function App() {
   async function ask(target: HelpTarget, requested: boolean) {
     const current = latest.current;
     if (!current || current.bubble || tutorPending.current || current.stage === 'formula' && !current.formulaIntroduced) return;
+    if (!requested && (composing.current || checking.current.size > 0 || Date.now() - lastTyping.current < 2000)) return;
     if (current.stage !== 'formula' && !(current.stage === 'treadmill' && current.phase !== 'setup')) return;
+    tutorFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     tutorPending.current = true; setTutorBusy(target); setTutorError(null); lastAssessment.current = Date.now();
     const stage = current.stage, phase = current.phase;
     try {
@@ -89,13 +110,18 @@ export function App() {
         return { ...value, bubble: result };
       });
     } catch { setTutorError(target); }
-    finally { tutorPending.current = false; setTutorBusy(null); }
+    finally {
+      tutorPending.current = false; setTutorBusy(null);
+      requestAnimationFrame(() => {
+        if (!latest.current?.bubble && tutorFocus.current?.isConnected) tutorFocus.current.focus({ preventScroll: true });
+      });
+    }
   }
   useEffect(() => {
     if (developer || session?.condition !== 'proactive') return;
     const assess = () => {
       const current = latest.current;
-      if (document.hidden || !current || current.bubble || tutorPending.current || Date.now() - lastAssessment.current < 45_000) return;
+      if (document.hidden || !current || current.bubble || tutorPending.current || composing.current || Date.now() - lastTyping.current < 2000 || Date.now() - lastAssessment.current < 45_000) return;
       if (!(current.stage === 'formula' || current.stage === 'treadmill' && current.phase !== 'setup')) return;
       const target: HelpTarget = current.stage === 'formula' ? 'formula-scene' : current.phase === 'prediction' ? 'prediction' : 'explanation';
       if (target !== 'formula-scene' && resolved(current.answers[target as FieldId])) return;
@@ -174,10 +200,14 @@ export function App() {
   function updateAssessment(phase: AssessmentPhase, progress: AssessmentProgress) {
     setState(current => current ? { ...current, assessments: { ...current.assessments, [phase]: progress } } : current);
   }
-  function dismiss() { setState(current => current ? { ...addInteraction(current, 'guidance', current.bubble?.target ?? '', 'dismissed'), bubble: null } : current); lastAssessment.current = Date.now(); }
+  function dismiss() {
+    setState(current => current ? { ...addInteraction(current, 'guidance', current.bubble?.target ?? '', 'dismissed'), bubble: null } : current);
+    lastAssessment.current = Date.now();
+    requestAnimationFrame(() => tutorFocus.current?.isConnected && tutorFocus.current.focus({ preventScroll: true }));
+  }
   function help(target: HelpTarget) {
     if (!session || !state) return null;
-    if (fields.includes(target as FieldId) && resolved(state.answers[target as FieldId])) return null;
+    if (fields.includes(target as FieldId) && resolved(state.answers[target as FieldId]) && tutorBusy !== target && state.bubble?.target !== target) return null;
     const parameter = target.startsWith('slider-') ? target.slice(7) as keyof typeof parameters : null;
     const label = parameter ? resolved(state.answers[parameter]) ? parameters[parameter].name : `Parameter ${parameters[parameter].number}` : target.replace('treadmill-', 'treadmill ');
     return <ContextHelp target={target} label={label} condition={session.condition} disabled={!!parameter && resolved(state.answers[parameter])} bubble={state.bubble} busy={tutorBusy} error={tutorError} request={target => void ask(target, true)} dismiss={dismiss} />;
@@ -194,24 +224,25 @@ export function App() {
   const eligible = !!state && !!session && (state.stage === 'formula' ? state.timers.formula : state.timers.explanation) >= taskRevealSeconds(session.skipSeconds, state.stage === 'treadmill' ? 'explanation' : 'formula') * 1000;
   return <>
     <div className="progress" role="progressbar" aria-label="Activity progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress}%` }} /></div>
-    <main>
+    {tutorBusy && <span className="simulation-announcement" role="status">Preparing guidance. Please wait.</span>}
+    <main inert={tutorBusy !== null} aria-busy={tutorBusy !== null}>
       {session && state && !developer && <header className="activity-header"><h1 tabIndex={-1}>{state.stage === 'treadmill' ? 'Treadmill exploration' : state.stage === 'formula' ? 'Magnus Force Formula' : stageLabel}</h1>{session.developerEnabled && <nav className="developer-navigation" aria-label="Developer page navigation"><button className="quiet" disabled={state.stage === stages[0]} onClick={() => developerStep(-1)}>Previous</button><button className="quiet" disabled={state.stage === stages[stages.length - 1]} onClick={() => developerStep(1)}>Next</button></nav>}</header>}
       {serviceError && <p className="feedback" role="alert">{serviceError}</p>}
       {loading ? <p role="status">Loading session…</p> : developer ? <Developer session={session} /> : !session || !state ? <section className="entry card"><h1>Enter your key</h1><form onSubmit={event => { event.preventDefault(); void enter(); }}><p>This is the same 5-digit key you entered in the Google form before.</p><label htmlFor="participant-key">Participant key</label><input id="participant-key" value={key} autoComplete="off" autoCapitalize="off" aria-invalid={!!entryError} aria-describedby={entryError ? "entry-error" : undefined} onChange={event => setKey(event.target.value)} disabled={entering} /><button disabled={!key.trim() || entering}>{entering ? 'Opening session…' : 'Start experiment'}</button>{entryError && <p id="entry-error" className="feedback entry-error" role="alert">{entryError}</p>}</form></section> : <>
         {state.stage === 'pretest' && <Assessment phase="pretest" progress={state.assessments.pretest}
           onProgressChange={progress => updateAssessment('pretest', progress)}
           onComplete={answers => completeAssessment('pretest', answers)} />}
-        {state.stage === 'treadmill' && <div className="layout"><Treadmill ref={player} initialPhase={state.phase} belt={state.belt} lastRun={state.lastRun} previousRun={state.previousRun} directionHelp={help('treadmill-direction')} speedHelp={help('treadmill-speed')}
+        {state.stage === 'treadmill' && <div className="layout"><Treadmill ref={player} initialPhase={state.phase} belt={state.belt} lastRun={state.lastRun} previousRun={state.previousRun} sceneHelp={help('treadmill-scene')} directionHelp={help('treadmill-direction')} speedHelp={help('treadmill-speed')}
           onBelt={belt => setState(value => value ? { ...addInteraction(value, 'slider', belt.direction !== value.belt.direction ? 'treadmill-direction' : 'treadmill-speed', belt.direction !== value.belt.direction ? (belt.direction === -1 ? 'left' : 'right') : String(belt.beltSpeed)), belt } : value)}
           onRun={lastRun => { setMotionBusy(true); setState(value => value ? { ...addInteraction(value, 'run', 'treadmill', `${lastRun.direction}:${lastRun.beltSpeed}`), previousRun: value.phase === 'exploration' ? value.lastRun : value.previousRun, lastRun } : value); }}
           onReady={() => { setReady(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>("#drop-ball")?.focus({ preventScroll: true })); }} onPrediction={() => { setMotionBusy(false); setState(value => value ? { ...value, phase: 'prediction' } : value); }}
           onFinished={() => { setMotionBusy(false); setState(value => value ? { ...value, phase: 'exploration' } : value); }} />
           <section id="task-window" className={`task card ${state.phase !== 'setup' && !motionBusy ? 'is-current' : ''}`} aria-label="Current task">
-            {state.phase === 'setup' && !motionBusy ? <><h2>Before starting</h2><p>{ready ? 'Select Drop ball to begin.' : 'Confirm both descriptions in the scene, then drop the ball.'}</p><button id="drop-ball" disabled={!ready} onClick={() => player.current?.drop()}>Drop ball</button></> : state.phase !== 'exploration' && motionBusy ? <><h2>Observe the motion</h2><p>The simulation shows the drop, contact, and rising path.</p></> : state.phase === 'prediction' ? <><h2 className="task-number">Task 1</h2><p className="task-prompt">Which way will the ball’s path bend as it rises?</p><div className="prediction-choices" role="group" aria-label="Your prediction">{(['Left', 'Straight', 'Right'] as const).map((choice, index) => <button key={choice} aria-pressed={state.answers.prediction.text === choice} onClick={() => setState(value => value ? { ...addInteraction(value, 'prediction', 'prediction', choice), bubble: null, answers: { ...value.answers, prediction: { ...value.answers.prediction, text: choice, status: 'accepted', revision: value.answers.prediction.revision + 1 } } } : value)}><span aria-hidden="true">{['↖', '↑', '↗'][index]}</span>{choice}</button>)}</div>{help('prediction')}{resolved(state.answers.prediction) && <p className="feedback" role="status">Prediction selected. You can change it before revealing.</p>}<button className="flow-action reveal-action" disabled={!resolved(state.answers.prediction)} onClick={() => { setMotionBusy(true); player.current?.reveal(); }}>Reveal what happens</button></> : <><p className="exploration-invitation">Explore the Treadmill Controls below the simulation. Change the direction or speed, then select Run again to compare the paths.</p><h2 className="task-number">Task 2</h2><p className="task-prompt">Why did the ball behave this way? What influences its deflection?</p>{answer('explanation', 'Your explanation', eligible)}<button className="flow-action continue-action" disabled={!resolved(state.answers.explanation)} onClick={() => go('introduction')}>Continue</button></>}
+            {state.phase === 'setup' && !motionBusy ? <><h2>Before starting</h2><p>{ready ? 'Select Drop ball to begin.' : 'Confirm both descriptions in the scene, then drop the ball.'}</p><button id="drop-ball" disabled={!ready} onClick={() => player.current?.drop()}>Drop ball</button></> : state.phase !== 'exploration' && motionBusy ? <><h2>Observe the motion</h2><p>The simulation shows the drop, contact, and rising path.</p></> : state.phase === 'prediction' ? <><div className="guidance-heading"><h2 className="task-number">Task 1</h2>{help('prediction')}</div><p className="task-prompt">Which way will the ball’s path bend as it rises?</p><div className="prediction-choices" role="group" aria-label="Your prediction">{(['Left', 'Straight', 'Right'] as const).map((choice, index) => <button key={choice} aria-pressed={state.answers.prediction.text === choice} onClick={() => setState(value => value ? { ...addInteraction(value, 'prediction', 'prediction', choice), bubble: null, answers: { ...value.answers, prediction: { ...value.answers.prediction, text: choice, status: 'accepted', revision: value.answers.prediction.revision + 1 } } } : value)}><span aria-hidden="true">{['↖', '↑', '↗'][index]}</span>{choice}</button>)}</div>{resolved(state.answers.prediction) && <p className="feedback" role="status">Prediction selected. You can change it before revealing.</p>}<button className="flow-action reveal-action" disabled={!resolved(state.answers.prediction)} onClick={() => { setMotionBusy(true); player.current?.reveal(); }}>Reveal what happens</button></> : <><p className="exploration-invitation">Explore the Treadmill Controls below the simulation. Change the direction or speed, then select Run again to compare the paths.</p><h2 className="task-number">Task 2</h2><p className="task-prompt">Why did the ball behave this way? What influences its deflection?</p>{answer('explanation', 'Your explanation', eligible)}<button className="flow-action continue-action" disabled={!resolved(state.answers.explanation)} onClick={() => go('introduction')}>Continue</button></>}
           </section></div>}
         {state.stage === 'introduction' && <Introduction onContinue={() => go('formula')} />}
-        {state.stage === 'formula' && <>{!state.formulaIntroduced && <GuidanceDialog label="About this simulation" close={() => setState(value => value ? { ...value, formulaIntroduced: true } : value)}><h2>About this simulation</h2><p>This is a spinning ball moving through air.</p><p>The view follows the ball, so its centre stays still while the surrounding air moves past it. Explore the sliders and observe what changes.</p></GuidanceDialog>}<div className="formula-layout"><section className="formula-simulation" aria-label="Formula simulation and controls"><div className="scene"><FormulaScene values={state.parameters} /><div className="scene-status pressure-legend"><span><i className="pressure-low" /> Lower pressure <i className="pressure-high" /> Higher pressure</span><span>Force: {magnusForce(state.parameters).toFixed(3)} N</span></div></div>
-          <div className="parameter-controls">{parameterOrder.map(id => { const p = parameters[id], known = resolved(state.answers[id]); return <div className="parameter-control" key={id} style={{ '--parameter': p.color } as CSSProperties}><label htmlFor={`slider-${id}`}>{known ? p.name : `Parameter ${p.number}`}</label>{help(`slider-${id}`)}<input id={`slider-${id}`} type="range" min="0" max="100" step="1" value={Math.round(normalized(id, state.parameters[id]) * 100)} aria-valuetext={known ? `${state.parameters[id].toFixed(id === 'area' ? 3 : 2)} ${p.unit}` : undefined} onChange={event => { const next = p.min + Number(event.target.value) / 100 * (p.max - p.min); setState(value => value ? { ...addInteraction(value, 'slider', `slider-${id}`, next.toFixed(3)), parameters: { ...value.parameters, [id]: next } } : value); }} />{known && <output>{state.parameters[id].toFixed(id === 'area' ? 3 : 2)} {p.unit}</output>}</div>; })}</div>
+        {state.stage === 'formula' && <>{!state.formulaIntroduced && <GuidanceDialog label="About this simulation" close={() => setState(value => value ? { ...value, formulaIntroduced: true } : value)}><h2>About this simulation</h2><p>This is a spinning ball moving through air.</p><p>The view follows the ball, so its centre stays still while the surrounding air moves past it. Explore the sliders and observe what changes.</p></GuidanceDialog>}<div className="formula-layout"><section className="formula-simulation" aria-label="Formula simulation and controls"><div className="guidance-heading"><h2>Formula exploration</h2>{help('formula-scene')}</div><div className="scene"><FormulaScene values={state.parameters} /><div className="scene-status pressure-legend"><span><i className="pressure-low" /> Lower pressure <i className="pressure-high" /> Higher pressure</span><span>Force: {magnusForce(state.parameters).toFixed(3)} N</span></div></div>
+          <div className="parameter-controls">{parameterOrder.map(id => { const p = parameters[id], known = resolved(state.answers[id]); return <div className="parameter-control" key={id} style={{ '--parameter': p.color } as CSSProperties}><div className="parameter-heading"><label htmlFor={`slider-${id}`}>{known ? p.name : `Parameter ${p.number}`}</label>{help(`slider-${id}`)}</div><input id={`slider-${id}`} type="range" min="0" max="100" step="1" value={Math.round(normalized(id, state.parameters[id]) * 100)} aria-valuetext={known ? `${state.parameters[id].toFixed(id === 'area' ? 3 : 2)} ${p.unit}` : undefined} onChange={event => { const next = p.min + Number(event.target.value) / 100 * (p.max - p.min); setState(value => value ? { ...addInteraction(value, 'slider', `slider-${id}`, next.toFixed(3)), parameters: { ...value.parameters, [id]: next } } : value); }} />{known && <output>{state.parameters[id].toFixed(id === 'area' ? 3 : 2)} {p.unit}</output>}</div>; })}</div>
 
           <div className="formula" aria-label="Magnus force formula"><div><span className="force-symbol">F<sub>Magnus</sub></span> = <span className={`formula-term ${resolved(state.answers.cl) ? '' : 'masked'}`} style={{ '--parameter': parameters.cl.color } as CSSProperties}>{resolved(state.answers.cl) ? <>C<sub>L</sub></> : '?'}</span></div><div>· ½ · <span className={`formula-term ${resolved(state.answers.rho) ? '' : 'masked'}`} style={{ '--parameter': parameters.rho.color } as CSSProperties}>{resolved(state.answers.rho) ? 'ρ' : '?'}</span></div><div>· <span className={`formula-term ${resolved(state.answers.v) ? '' : 'masked'}`} style={{ '--parameter': parameters.v.color } as CSSProperties}>{resolved(state.answers.v) ? <>v<sup>2</sup></> : '?'}</span></div><div>· <span className={`formula-term ${resolved(state.answers.area) ? '' : 'masked'}`} style={{ '--parameter': parameters.area.color } as CSSProperties}>{resolved(state.answers.area) ? 'A' : '?'}</span></div></div>
           {resolved(state.answers.cl) && <p className="mapping-note">Spin is an illustrative cue for lift coefficient.</p>}
