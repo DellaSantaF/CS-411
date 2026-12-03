@@ -1,6 +1,6 @@
 :root { font: 16px/1.5 'Segoe UI', Arial, sans-serif; color: #263c50; background: #eef2f5; --primary: #315f89; --primary-hover: #254c70; --flow: #34766e; --border: #c3d0d9; }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; background: linear-gradient(135deg, #f3f6fa 0%, #ebf1f4 52%, #e9f1ed 100%); }
+body { --learning-background: linear-gradient(135deg, #f3f6fa 0%, #ebf1f4 52%, #e9f1ed 100%); margin: 0; min-height: 100vh; background: var(--learning-background); }
 button, input, textarea { font: inherit; }
 button, summary, input[type=range] { cursor: pointer; }
 button { padding: 10px 17px; color: white; background: var(--primary); border: 1px solid var(--primary); border-radius: 6px; font-size: 14px; font-weight: 600; }

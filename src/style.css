@@ -1,5 +1,37 @@
 @import '../prototype/treadmill.css';
 
+#root:has(.palette-transition) { isolation: isolate; }
+.palette-transition {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--previous-background);
+}
+.palette-transition::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--next-background);
+  animation: reveal-palette 1000ms ease-out both;
+}
+.palette-transition.to-treadmill {
+  --previous-background: var(--assessment-paper);
+  --next-background: var(--learning-background);
+}
+.palette-transition.to-posttest {
+  --previous-background: var(--learning-background);
+  --next-background: var(--assessment-paper);
+}
+@keyframes reveal-palette {
+  from { clip-path: circle(0% at center); }
+  to { clip-path: circle(100% at center); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palette-transition { visibility: hidden; }
+  .palette-transition::before { animation-duration: 1ms; }
+}
+
 main { padding-top: 18px; }
 .progress { position: fixed; top: 0; left: 0; right: 0; z-index: 10; margin: 0; border-radius: 0; }
 .progress span { border-radius: 0; }

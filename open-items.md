@@ -13,11 +13,10 @@ Add rough notes here whenever you try the application. Screenshots, exact wordin
 
 ### Notes to implement
 
-- FLOW-01: When submitting the last pretest answer, the in-between page is skipped. Make sure the thank you and pretest completion screen is kept and add a prominent button that says "Start the learning experience" in the center. 
-- FLOW-02: Between the last page of the learning experience (formula exploration) and the first posttest question, add a transitional page like the one mentioned in FLOW-01 that says thank you and lets the participant click a button to continue with the posttest.
-- FLOW-03: When transitioning from the pretest to the learning experience, and from the learning experience to the posttest, have the background color not change at once, but add a transition from the center outwards.
 - FLOW-04: After discovering all formula parameters, add a little delay before transitioning to the last exploration setup so that the participants can realise they correctly identified the last parameter.
 - TREAD-01: Put the "this is a tennis ball" pop-up under the ball, not next to it. (with the triangle still pointing to the ball)
+- FORMULA-01: On the exploration page that shows once all parameters are discovered, share the width of the parameter boxes on the right between the slider and the  value display and bring them in one line. Give a little more space around the description of each parameter.
+- FORMULA-02: On the exploration page, display the Formula in a larger font, move the calculated Magnus Force value to a third line, and add the units next to the parameter values (except for the lift coefficient since this is a coefficient, right?). I want this to be the physically correct way of writing it down.
 
 ### Instructions for an implementing agent
 
@@ -26,6 +25,10 @@ When asked to implement notes, read this file, the [activity specification](./ac
 Example request: "Implement UX-01 and UX-03 from open-items.md" or "Implement all ready improvement notes from open-items.md."
 
 ### Completed improvement notes
+
+- **FLOW-01.** A successful pre-test submission opens a thank-you screen with a centered **Start the learning experience** button. The production build and targeted assessment submission and restoration tests passed.
+- **FLOW-02.** Finishing formula exploration opens a thank-you screen with **Continue to the post-test**. The screen is retained on same-tab reload until the participant continues. The production build passed. Browser verification in the two support conditions was blocked by the headless browser connection.
+- **FLOW-03.** The two palette changes reveal the incoming background from the center outward and respect reduced-motion preferences. The production build passed. Browser verification of the animation remains pending.
 
 - **QUIZ-01: Pre-/post-tests.** Implemented the same six questions before and after the activities, with submissions stored in the participant's activity session and distinguished as `pretest` and `posttest` events. No AI or scoring feedback is provided.
 - **TESTS-01.** Both tests use the application's typography, cards, inputs and buttons with the assessment palette across the page. The task cards are centered and answer buttons sit at the bottom right. Browser checks covered all tasks at 1440 px in the reactive condition and 390 px in the proactive condition.

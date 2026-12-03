@@ -206,6 +206,24 @@ function QuestionContent({ task, draft, vector, onDraftChange, canvasRef, onPoin
   return <TextResponse value={draft} onChange={onDraftChange} />;
 }
 
+export function AssessmentCompletion({ message, detail, action, onContinue }: { message: string; detail?: string; action: string; onContinue: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+
+  return <section className="assessment-app" aria-labelledby="assessment-completion-title">
+    <div className="assessment-completion">
+      <div className="assessment-completion-mark" aria-hidden="true">✓</div>
+      <h2 id="assessment-completion-title" ref={heading} tabIndex={-1}>Thank you.</h2>
+      <p>{message}</p>
+      {detail && <p>{detail}</p>}
+      <button className="assessment-completion-action" onClick={onContinue}>{action}</button>
+    </div>
+  </section>;
+}
+
 export function Assessment({ phase, progress, onProgressChange, onComplete }: AssessmentProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);

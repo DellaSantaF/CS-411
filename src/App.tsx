@@ -15,7 +15,7 @@ import { Introduction } from './components/Introduction.tsx';
 import { AnswerCard } from './components/AnswerCard.tsx';
 import { ContextHelp } from './components/ContextHelp.tsx';
 import { GuidanceDialog } from './components/GuidanceDialog.tsx';
-import { Assessment } from './components/Assessment.tsx';
+import { Assessment, AssessmentCompletion } from './components/Assessment.tsx';
 import { Developer } from './Developer.tsx';
 
 export function App() {
@@ -25,6 +25,7 @@ export function App() {
   const [entering, setEntering] = useState(false), [ready, setReady] = useState(false), [motionBusy, setMotionBusy] = useState(false);
   const [tutorBusy, setTutorBusy] = useState<HelpTarget | null>(null), [tutorError, setTutorError] = useState<HelpTarget | null>(null);
   const [serviceError, setServiceError] = useState('');
+  const [paletteTransition, setPaletteTransition] = useState<'treadmill' | 'posttest' | null>(null);
 
   const player = useRef<TreadmillPlayer>(null), latest = useRef(state); latest.current = state;
   const tutorPending = useRef(false), lastAssessment = useRef(Date.now()), lastFingerprint = useRef('');
@@ -72,7 +73,11 @@ export function App() {
       document.querySelector('#task-window')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     }
   }, [state?.phase, motionBusy, state?.stage]);
-  useEffect(() => { window.scrollTo(0, 0); document.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }); }, [state?.stage]);
+  useEffect(() => {
+    if (state?.posttestIntroPending) return;
+    window.scrollTo(0, 0);
+    document.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+  }, [state?.stage, state?.posttestIntroPending]);
   useEffect(() => {
     if (developer || !activeTask || state?.stage === 'formula' && !state.formulaIntroduced) return;
     let previous = performance.now(), visible = !document.hidden;
@@ -179,7 +184,14 @@ export function App() {
         answers: { ...current.answers, [id]: { ...current.answers[id], status: 'revealed', example, feedback: '' } } };
     });
   }
-  function go(stage: Stage) { setState(current => current ? { ...addInteraction(current, 'stage', stage, 'entered'), stage, bubble: null } : current); setTutorError(null); }
+  function go(stage: Stage, animatePalette = false) {
+    setPaletteTransition(animatePalette && (stage === 'treadmill' || stage === 'posttest') ? stage : null);
+    setState(current => current ? {
+      ...addInteraction(current, 'stage', stage, 'entered'), stage, bubble: null,
+      posttestIntroPending: stage === 'posttest' && animatePalette && current.assessments.posttest.currentTask === 0,
+    } : current);
+    setTutorError(null);
+  }
   function developerStep(direction: -1 | 1) {
     if (!session?.developerEnabled || !state) return;
     const stage = stages[stages.indexOf(state.stage) + direction];
@@ -192,10 +204,7 @@ export function App() {
     setState(current => {
       if (!current) return current;
       const progress = { ...current.assessments[phase], answers, currentTask: answers.length, draft: '', vector: null, submitted: true };
-      const updated = { ...current, assessments: { ...current.assessments, [phase]: progress } };
-      return phase === 'pretest'
-        ? { ...addInteraction(updated, 'stage', 'treadmill', 'entered'), stage: 'treadmill', bubble: null }
-        : { ...addInteraction(updated, 'stage', 'evaluation', 'entered'), stage: 'evaluation', bubble: null };
+      return { ...current, assessments: { ...current.assessments, [phase]: progress } };
     });
     setTutorError(null);
   }
@@ -255,15 +264,18 @@ export function App() {
   }
   const eligible = !!state && !!session && (state.stage === 'formula' ? state.timers.formula : state.timers.explanation) >= taskRevealSeconds(session.skipSeconds, state.stage === 'treadmill' ? 'explanation' : 'formula') * 1000;
   return <>
+    {paletteTransition && state?.stage === paletteTransition && <div className={`palette-transition to-${paletteTransition}`} aria-hidden="true" onAnimationEnd={() => setPaletteTransition(null)} />}
     <div className="progress" role="progressbar" aria-label="Activity progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress}%` }} /></div>
     {tutorBusy && <span className="simulation-announcement" role="status">Preparing guidance. Please wait.</span>}
     <main className={assessmentPhase && !developer ? 'assessment-page' : undefined} inert={tutorBusy !== null} aria-busy={tutorBusy !== null}>
       {session && state && !developer && <header className="activity-header"><h1 tabIndex={-1}>{state.stage === 'treadmill' ? 'Treadmill exploration' : state.stage === 'formula' ? 'Magnus Force Formula' : stageLabel}</h1>{session.developerEnabled && <nav className="developer-navigation" aria-label="Developer page navigation"><button className="quiet" disabled={state.stage === stages[0]} onClick={() => developerStep(-1)}>Previous</button><button className="quiet" disabled={state.stage === stages[stages.length - 1]} onClick={() => developerStep(1)}>Next</button></nav>}</header>}
       {serviceError && <p className="feedback" role="alert">{serviceError}</p>}
       {loading ? <p role="status">Loading session…</p> : developer ? <Developer session={session} /> : !session || !state ? <section className="entry card"><h1>Enter your key</h1><form onSubmit={event => { event.preventDefault(); void enter(); }}><p>This is the same 5-digit key you entered in the Google form before.</p><label htmlFor="participant-key">Participant key</label><input id="participant-key" value={key} autoComplete="off" autoCapitalize="off" aria-invalid={!!entryError} aria-describedby={entryError ? "entry-error" : undefined} onChange={event => setKey(event.target.value)} disabled={entering} /><button disabled={!key.trim() || entering}>{entering ? 'Opening session…' : 'Start experiment'}</button>{entryError && <p id="entry-error" className="feedback entry-error" role="alert">{entryError}</p>}</form></section> : <>
-        {state.stage === 'pretest' && <Assessment phase="pretest" progress={state.assessments.pretest}
+        {state.stage === 'pretest' && (state.assessments.pretest.submitted
+          ? <AssessmentCompletion message="Your pre-test responses have been recorded." action="Start the learning experience" onContinue={() => go('treadmill', true)} />
+          : <Assessment phase="pretest" progress={state.assessments.pretest}
           onProgressChange={progress => updateAssessment('pretest', progress)}
-          onComplete={answers => completeAssessment('pretest', answers)} />}
+          onComplete={answers => completeAssessment('pretest', answers)} />)}
         {state.stage === 'treadmill' && <div className="layout"><Treadmill ref={player} initialPhase={state.phase} belt={state.belt} lastRun={state.lastRun} previousRun={state.previousRun} sceneHelp={help('treadmill-scene')} directionHelp={help('treadmill-direction')} speedHelp={help('treadmill-speed')}
           onBelt={belt => setState(value => value ? { ...addInteraction(value, 'slider', belt.direction !== value.belt.direction ? 'treadmill-direction' : 'treadmill-speed', belt.direction !== value.belt.direction ? (belt.direction === -1 ? 'left' : 'right') : String(belt.beltSpeed)), belt } : value)}
           onRun={lastRun => { setMotionBusy(true); setState(value => value ? { ...addInteraction(value, 'run', 'treadmill', `${lastRun.direction}:${lastRun.beltSpeed}`), previousRun: value.phase === 'exploration' ? value.lastRun : value.previousRun, lastRun } : value); }}
@@ -285,10 +297,14 @@ export function App() {
           {formulaComplete && <div className="formula-explore"><h2>Explore again</h2><p>Play with the sliders again to see how each parameter affects the simulation and Magnus force. Finish when you feel you understand them.</p></div>}
           {!formulaComplete && resolved(state.answers.cl) && <p className="mapping-note">Spin is an illustrative cue for lift coefficient.</p>}
         </section>{formulaComplete ? <section className="formula-review" aria-label="Explore the discovered parameters">{parameterControls()}</section> : <section className="formula-task task card is-current" aria-label="Parameter discovery responses"><h2>Describe each parameter</h2><p>Experiment with the sliders, then identify the physical property each controls. Check each response separately.</p>{parameterOrder.map(id => <div className="parameter-answer" key={id} style={{ '--parameter': parameters[id].color } as CSSProperties}>{answer(id, `Parameter ${parameters[id].number}:`, eligible)}</div>)}{eligible && count < 4 && <p className="fallback-note">Example descriptions are now available for unresolved responses.</p>}</section>}</div>
-        <div className="formula-footer"><p role="status">{parameterOrder.filter(id => state.answers[id].status === 'accepted').length}/4 discovered{parameterOrder.some(id => state.answers[id].status === 'revealed') && ` · ${parameterOrder.filter(id => state.answers[id].status === 'revealed').length} revealed`}</p><button className="flow-action" disabled={!formulaComplete} onClick={() => go('posttest')}>{formulaComplete ? 'Finish learning experience' : 'Continue'}</button></div></>}
-        {state.stage === 'posttest' && <Assessment phase="posttest" progress={state.assessments.posttest}
-          onProgressChange={progress => updateAssessment('posttest', progress)}
-          onComplete={answers => completeAssessment('posttest', answers)} />}
+        <div className="formula-footer"><p role="status">{parameterOrder.filter(id => state.answers[id].status === 'accepted').length}/4 discovered{parameterOrder.some(id => state.answers[id].status === 'revealed') && ` · ${parameterOrder.filter(id => state.answers[id].status === 'revealed').length} revealed`}</p><button className="flow-action" disabled={!formulaComplete} onClick={() => go('posttest', true)}>{formulaComplete ? 'Finish learning experience' : 'Continue'}</button></div></>}
+        {state.stage === 'posttest' && (state.assessments.posttest.submitted
+          ? <AssessmentCompletion message="Your responses have been recorded." detail="What remains is a little questionnaire for you to fill out." action="Go to questionnaire" onContinue={() => go('evaluation')} />
+          : state.posttestIntroPending
+            ? <AssessmentCompletion message="You’ve completed the learning experience." action="Continue to the post-test" onContinue={() => setState(current => current ? { ...current, posttestIntroPending: false } : current)} />
+            : <Assessment phase="posttest" progress={state.assessments.posttest}
+              onProgressChange={progress => updateAssessment('posttest', progress)}
+              onComplete={answers => completeAssessment('posttest', answers)} />)}
         {state.stage === 'evaluation' && <Evaluation progress={state.evaluation} onChange={evaluation => setState(value => value ? { ...value, evaluation } : value)} onSubmit={async answers => { await api('evaluation', { answers }); setState(value => value ? { ...value, evaluation: { ...value.evaluation, page: 'done' } } : value); window.scrollTo(0, 0); }} />}
       </>}
     </main>

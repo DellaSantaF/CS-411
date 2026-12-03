@@ -6,7 +6,7 @@ Read [integration notes](./integration-notes.md) for implementation and verifica
 
 ## Flow
 
-Participant key -> six-question pre-test -> treadmill -> illustrated introduction -> formula discovery -> the same six-question post-test -> UEQ-S instructions and questionnaire -> completion.
+Participant key -> six-question pre-test -> pre-test completion -> treadmill -> illustrated introduction -> formula discovery -> learning completion -> the same six-question post-test -> post-test completion -> UEQ-S instructions and questionnaire -> completion.
 
 Navigation is learner-controlled. Acceptance never advances the activity automatically. Exactly two simulations are in scope.
 
@@ -19,7 +19,7 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 | Reveal | A faded replay starts from the drop position, merges into the paused ball, then continues to the apex. |
 | Exploration | Direction/speed controls appear after the first reveal. Run again uses the selected settings. Explain the deflection; acceptance or an explicit timed reveal enables Continue. |
 | Introduction | Illustrated spin -> pressure difference -> deflecting force, with a backspin tennis example. Continue opens formula discovery. |
-| Formula discovery | Explore all four sliders in any order; describe and Check each independently. Once all four are Discovered or Revealed, explore again with descriptions beside the controls, then select Finish learning experience to open the post-test. |
+| Formula discovery | Explore all four sliders in any order; describe and Check each independently. Once all four are Discovered or Revealed, explore again with descriptions beside the controls, then select Finish learning experience to open the thank-you screen. Select Continue to the post-test to see the first question. |
 
 ## Participant access
 
@@ -31,7 +31,7 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 ## Assessments
 
 - The same six questions are presented before the treadmill and after formula discovery. They have no AI support, correctness feedback, or scoring feedback; participants work from their current understanding.
-- The pre-test must be submitted before entering the treadmill. The post-test is submitted after formula discovery, followed by the two-page UEQ-S questionnaire and its completion message.
+- After a successful pre-test submission, the thank-you screen offers Start the learning experience. Entering the treadmill and leaving formula exploration each reveal the next background palette from the center outward. After a successful post-test submission, the thank-you screen offers Go to questionnaire, which opens the two-page UEQ-S.
 - Both tests use a warm assessment palette with the application's type and controls. Each centered task card shows the task number to the right of the question title and the confirmation button at the bottom right. The top-edge activity progress bar advances as answers are confirmed.
 - Current task, completed responses, text drafts, and the vector drawing are retained in the current tab's session storage. Only a completed assessment is sent to the server.
 - Each answer is recorded as an `assessment_answer` event, with stage `pretest` or `posttest`, target `task_1` through `task_6`, and the response in `text`. An `assessment_submitted` event marks the end of each set. Participant key, session ID, and condition are assigned by the authenticated activity session; both assessments appear in that session's event export.
