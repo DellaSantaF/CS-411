@@ -239,12 +239,25 @@ export function App() {
       </div>;
     })}</div>;
   }
-  const progress = !state ? 0 : state.stage === 'pretest' ? 0 : state.stage === 'treadmill' ? (state.phase === 'setup' ? 12 : state.phase === 'prediction' ? 23 : 36) : state.stage === 'introduction' ? 48 : state.stage === 'formula' ? 60 + count * 8 : 100;
+  const assessmentPhase = state?.stage === 'pretest' || state?.stage === 'posttest' ? state.stage : null;
+  const assessmentProgress = assessmentPhase && state ? state.assessments[assessmentPhase] : null;
+  let progress = 0;
+  if (assessmentProgress) {
+    progress = (assessmentPhase === 'pretest' ? 0 : 88) + assessmentProgress.answers.length * 2;
+  } else if (state?.stage === 'treadmill') {
+    progress = state.phase === 'setup' ? 12 : state.phase === 'prediction' ? 23 : 36;
+  } else if (state?.stage === 'introduction') {
+    progress = 48;
+  } else if (state?.stage === 'formula') {
+    progress = 60 + count * 6;
+  } else if (state?.stage === 'evaluation') {
+    progress = 100;
+  }
   const eligible = !!state && !!session && (state.stage === 'formula' ? state.timers.formula : state.timers.explanation) >= taskRevealSeconds(session.skipSeconds, state.stage === 'treadmill' ? 'explanation' : 'formula') * 1000;
   return <>
     <div className="progress" role="progressbar" aria-label="Activity progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress}%` }} /></div>
     {tutorBusy && <span className="simulation-announcement" role="status">Preparing guidance. Please wait.</span>}
-    <main inert={tutorBusy !== null} aria-busy={tutorBusy !== null}>
+    <main className={assessmentPhase && !developer ? 'assessment-page' : undefined} inert={tutorBusy !== null} aria-busy={tutorBusy !== null}>
       {session && state && !developer && <header className="activity-header"><h1 tabIndex={-1}>{state.stage === 'treadmill' ? 'Treadmill exploration' : state.stage === 'formula' ? 'Magnus Force Formula' : stageLabel}</h1>{session.developerEnabled && <nav className="developer-navigation" aria-label="Developer page navigation"><button className="quiet" disabled={state.stage === stages[0]} onClick={() => developerStep(-1)}>Previous</button><button className="quiet" disabled={state.stage === stages[stages.length - 1]} onClick={() => developerStep(1)}>Next</button></nav>}</header>}
       {serviceError && <p className="feedback" role="alert">{serviceError}</p>}
       {loading ? <p role="status">Loading session…</p> : developer ? <Developer session={session} /> : !session || !state ? <section className="entry card"><h1>Enter your key</h1><form onSubmit={event => { event.preventDefault(); void enter(); }}><p>This is the same 5-digit key you entered in the Google form before.</p><label htmlFor="participant-key">Participant key</label><input id="participant-key" value={key} autoComplete="off" autoCapitalize="off" aria-invalid={!!entryError} aria-describedby={entryError ? "entry-error" : undefined} onChange={event => setKey(event.target.value)} disabled={entering} /><button disabled={!key.trim() || entering}>{entering ? 'Opening session…' : 'Start experiment'}</button>{entryError && <p id="entry-error" className="feedback entry-error" role="alert">{entryError}</p>}</form></section> : <>

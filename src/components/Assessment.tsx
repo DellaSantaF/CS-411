@@ -33,8 +33,6 @@ function drawArrow(ctx: CanvasRenderingContext2D, startX: number, startY: number
 function drawVectorScene(canvas: HTMLCanvasElement, vector: VectorCoordinates | null, preview: VectorCoordinates | null) {
   const ctx = canvas.getContext('2d');
   if (!ctx || !canvas.clientWidth) return;
-  const scale = canvas.clientWidth / canvas.width;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#e5e3d8';
   ctx.fillRect(0, 208, canvas.width, 62);
@@ -147,7 +145,6 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
   const [submitting, setSubmitting] = useState(false);
   const questionRef = useRef<HTMLDivElement>(null);
   const task = progress.currentTask;
-  const percent = Math.round((Math.min(task + 1, taskCount) / taskCount) * 100);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -155,7 +152,10 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
   }, [task, progress.vector, preview]);
 
   useEffect(() => {
-    if (task > 0 && task < taskCount) questionRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea')?.focus();
+    if (task > 0 && task < taskCount) {
+      window.scrollTo(0, 0);
+      questionRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea')?.focus({ preventScroll: true });
+    }
   }, [task]);
 
   function point(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -247,32 +247,18 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
     'A ball moves through air. Use the symbols and values below to calculate the magnitude of the force acting on it due to its spin. Some listed parameters may not be needed.',
     'An experiment measures a force on an object moving through a fluid. In Trial B, the fluid density is four times that in Trial A. The object is unchanged, and speed is the only other factor that changes. By what factor must the speed in Trial B be multiplied to keep the measured force the same? Explain your reasoning. If you think there is not enough information, say what is missing.',
   ][task];
-  const kicker = [
-    'GENERAL UNDERSTANDING',
-    'CALCULATION',
-    'INTUITION',
-    'VARIABLES',
-    'FORCE CALCULATION',
-    'FORMULA REASONING',
-  ][task];
-
   return <div className="assessment-app">
     <section className="assessment-intro">
-      <div>
-        <p className="assessment-eyebrow">{phase === 'pretest' ? 'PRE-TEST / DIAGNOSTIC' : 'POST-TEST / DIAGNOSTIC'}</p>
-        <h2>What do you<br /><em>already know?</em></h2>
-      </div>
-      <p className="assessment-intro-copy">Answer six questions. Work from your current understanding; this is not graded.</p>
+      <h2>What do you already know?</h2>
+      <p>Answer these six questions based on your current understanding.</p>
     </section>
-    <section className="assessment-panel" aria-labelledby="assessment-question-title">
-      <div className="assessment-progress-row">
-        <span>TASK {task + 1} / {taskCount}</span><span>{percent}% COMPLETE</span>
-      </div>
-      <div className="assessment-progress-track"><span style={{ width: `${percent}%` }} /></div>
+    <section className="assessment-panel card" aria-labelledby="assessment-question-title">
       <form onSubmit={event => void confirm(event)} noValidate>
         <div ref={questionRef}>
-          <p className="assessment-question-kicker">TASK {task + 1} / {kicker}</p>
-          <h3 className="assessment-question-title" id="assessment-question-title">{title}</h3>
+          <div className="assessment-question-heading">
+            <h3 id="assessment-question-title">{title}</h3>
+            <span>Task {task + 1} / {taskCount}</span>
+          </div>
           <p className="assessment-question-description">{description}</p>
           <QuestionContent task={task} draft={progress.draft} vector={progress.vector}
             onDraftChange={draft => onProgressChange({ ...progress, draft })}
@@ -280,9 +266,11 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
             onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} />
         </div>
         {error && <p className="assessment-error" role="alert">{error}</p>}
-        <button className="assessment-button" type="submit" disabled={submitting}>
-          <span>{submitting ? 'SUBMITTING...' : task === taskCount - 1 ? 'FINISH TEST' : 'CONFIRM ANSWER'}</span><span aria-hidden="true">→</span>
-        </button>
+        <div className="assessment-actions">
+          <button type="submit" disabled={submitting}>
+            {submitting ? 'Submitting…' : task === taskCount - 1 ? 'Finish test' : 'Confirm answer'}
+          </button>
+        </div>
       </form>
     </section>
   </div>;

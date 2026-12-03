@@ -32,6 +32,7 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 
 - The same six questions are presented before the treadmill and after formula discovery. They have no AI support, correctness feedback, or scoring feedback; participants work from their current understanding.
 - The pre-test must be submitted before entering the treadmill. The post-test is submitted after formula discovery, followed by the two-page UEQ-S questionnaire and its completion message.
+- Both tests use a warm assessment palette with the application's type and controls. Each centered task card shows the task number to the right of the question title and the confirmation button at the bottom right. The top-edge activity progress bar advances as answers are confirmed.
 - Current task, completed responses, text drafts, and the vector drawing are retained in the current tab's session storage. Only a completed assessment is sent to the server.
 - Each answer is recorded as an `assessment_answer` event, with stage `pretest` or `posttest`, target `task_1` through `task_6`, and the response in `text`. An `assessment_submitted` event marks the end of each set. Participant key, session ID, and condition are assigned by the authenticated activity session; both assessments appear in that session's event export.
 - Assessment submission uses the activity API, not the standalone Netlify form. A failed submission does not advance the activity; identical retries are idempotent.
