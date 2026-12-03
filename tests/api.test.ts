@@ -21,6 +21,7 @@ test('session assignment, Check-only evaluation privacy, technical failure, and 
   const proactive = (await call('session', '', { key: 'DEMO-P9M4' })).value;
   assert.equal(r1.session.condition, 'reactive'); assert.equal(proactive.session.condition, 'proactive');
   assert.equal(r1.session.participantKey, 'DEMO-R7K2');
+  assert.equal(r1.session.developerEnabled, true);
   assert.equal(r1.session.participantKey, r2.session.participantKey);
   assert.notEqual(r1.session.sessionId, r2.session.sessionId);
   assert.equal(r1.session.skipSeconds, 240);

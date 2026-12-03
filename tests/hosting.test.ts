@@ -50,8 +50,11 @@ test('Blobs adapter persists fresh-instance authentication, isolated overlapping
   assert.notEqual(r.session.sessionId, p.session.sessionId);
   assert.equal(r.session.condition, 'reactive'); assert.equal(p.session.condition, 'proactive');
   assert.equal(r.session.participantKey, '00427'); assert.equal(p.session.participantKey, '93165');
+  assert.equal(r.session.developerEnabled, false); assert.equal(p.session.developerEnabled, false);
   assert.equal((await call('session', '', { key: '00427' })).status, 409);
-  assert.equal((await call('session', r.token)).status, 200);
+  const restoredSession = await call('session', r.token);
+  assert.equal(restoredSession.status, 200);
+  assert.equal((await restoredSession.json()).developerEnabled, false);
   assert.equal((await call('session', `${r.session.sessionId}.wrong-secret`)).status, 401);
   assert.equal((await call('admin/events.csv', r.token)).status, 401);
   assert.equal((await call('developer', r.token)).status, 404);

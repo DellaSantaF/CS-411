@@ -15,7 +15,7 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 | Step | Behavior and exit |
 | --- | --- |
 | Treadmill setup | Confirm both scene descriptions to enable Drop ball. |
-| Prediction | Pause just after contact. Choose Left, Straight or Right; record and lock the choice locally without AI evaluation. Selection enables Reveal what happens. |
+| Prediction | Pause just after contact. Choose Left, Straight or Right; the latest choice is recorded locally without AI evaluation and may be changed freely until Reveal what happens starts playback. Selection enables Reveal what happens. |
 | Reveal | A faded replay starts from the drop position, merges into the paused ball, then continues to the apex. |
 | Exploration | Direction/speed controls appear after the first reveal. Run again uses the selected settings. Explain the deflection; acceptance or an explicit timed reveal enables Continue. |
 | Introduction | Illustrated spin -> pressure difference -> deflecting force, with a backspin tennis example. Continue opens formula discovery. |
@@ -38,6 +38,7 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 
 ## Treadmill
 
+- Desktop usability is the layout priority; mobile optimization is not a current requirement. The compact treadmill card contains the cropped scene and controls directly below it, with Run again at the top right after exploration unlocks. Controls have no visible section title and use Treadmill direction/speed labels. The treadmill arrow previews selected direction and speed immediately while motion remains paused; ball motion uses the settings on the next run. Background guide lines, the previous-path label and the visible state/disclaimer footer are omitted; state changes remain available to screen readers.
 - Contact visibly induces spin. Initial horizontal travel follows the belt, then the rising path curves oppositely; no instantaneous reversal.
 - Belt speed is 6–10 m/s in 0.5 steps, initially 8 m/s; direction is selectable. Settings affect the next run and are locked during playback.
 - One Run again button; no automatic repetition or reset. Keep the current trajectory plus one faint dashed previous path and apex shadow.
@@ -93,4 +94,6 @@ Use the exact magnitude formula: F_M = 0.5 * rho * C_L * A * v^2. Do not apply t
 
 ## Preserve during improvements
 
-Keep the restrained English-language interface, top progress bar, task ordering, independent discoveries, timed fallback, condition distinction and learner-controlled navigation. Current presentation and numerical defaults are settled; do not reopen them unless the requested improvement requires it. Scientific and teaching validation remain distinct from interface approval.
+Keep the restrained English-language interface, progress bar fixed to the top edge, compact page title at the top left, task ordering, independent discoveries, timed fallback, condition distinction and learner-controlled navigation. Current presentation and numerical defaults are settled; do not reopen them unless the requested improvement requires it. Scientific and teaching validation remain distinct from interface approval.
+
+Developer-enabled sessions show Previous/Next page buttons at the top right. They bypass page requirements for review without submitting or marking unfinished responses complete; ordinary participant navigation keeps its requirements. The participant entry card uses the requested Google-form key wording and red error feedback. Formula responses share one highlighted task container with a colored left line for each parameter.

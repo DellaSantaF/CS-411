@@ -161,7 +161,7 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         if (!participant) throw new HttpError(400, 'This key was not recognized. Check the key provided for your session.');
         const settings = defaults();
         const info: SessionInfo = { sessionId: demo ? randomUUID() : participant.key, participantKey: participant.key, condition: participant.condition,
-          skipSeconds: settings.skipSeconds, thinkingTime: settings.thinkingTime, aiMode: providers.mode };
+          skipSeconds: settings.skipSeconds, thinkingTime: settings.thinkingTime, aiMode: providers.mode, developerEnabled };
         const token = `${info.sessionId}.${randomBytes(32).toString('hex')}`;
         const candidate: Session = { info, settings, checks: [], guidance: [], assessments: {}, calls: 0, pending: 0, lastProactive: 0, authKey: tokenHash(token), startedAt: new Date().toISOString(), stage: 'pretest', callLimit: maxLiveCalls, limitReached: false, limitReachedAt: '', ended: false, technicalError: '' };
         // The participation itself consumes the key atomically, including across function instances.
@@ -179,7 +179,7 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
           session.pending = 1; await save(session);
         }
         if (url.pathname === '/api/session' && request.method === 'GET') {
-          return await reply(200, { ...session.info, skipSeconds: session.settings.skipSeconds, thinkingTime: session.settings.thinkingTime, attemptEnded: session.ended || !!session.pending });
+          return await reply(200, { ...session.info, developerEnabled, skipSeconds: session.settings.skipSeconds, thinkingTime: session.settings.thinkingTime, attemptEnded: session.ended || !!session.pending });
         }
         if (url.pathname === '/api/assessment' && request.method === 'POST') {
           const data = await body(request);

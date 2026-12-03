@@ -4,6 +4,7 @@ Updated 3 December 2026. The activity and live OpenAI integration work. The user
 
 ## How to use this document
 
+Desktop usability takes priority; mobile optimization is not a current requirement.
 This document owns the implementation map, AI integration details and recorded verification evidence. Use [open items](./open-items.md) for all outstanding work and trial notes, [the activity specification](./activity-specification.md) for learner behavior, [the hosting guide](./hosting-guide.md) for production operations, and [OpenAI setup](./openai-setup.md) for local AI operation. [Hosting architecture](./hosting-plan.md) records scope decisions; [motion review](./motion-review.md) records historical numerical choices.
 
 ## Implemented boundary
@@ -20,7 +21,7 @@ This document owns the implementation map, AI integration details and recorded v
 
 The same six-question assessment is mounted at the existing `pretest` and `posttest` stages. Completed answers are submitted through the authenticated `/api/assessment` route and recorded as `assessment_answer` events (`stage=pretest|posttest`, `target=task_1..task_6`) plus an `assessment_submitted` marker. Event records use the active session's participant key, session ID and condition, and are included in the existing private `events.csv` export. Assessment drafts and progress are retained in same-tab session storage; partial drafts are not sent to the server.
 
-AI_MODE=live activates the official SDK adapters; missing credentials fail startup. Without an explicit mode, development substitutes are used. Live mode never mixes in forced simulated outcomes; developer timing controls remain usable. The learner banner reflects the session's provider mode.
+AI_MODE=live activates the official SDK adapters; missing credentials fail startup. Without an explicit mode, development substitutes are used. Live mode never mixes in forced simulated outcomes; developer timing controls remain usable. The learner interface has no provider-mode banner; provider details remain on the developer page.
 
 Evaluator replies expose acceptance, short learner-facing clarification feedback, revision and mode; private diagnostics remain separate. Diagnostics and checked-answer history stay server-side and enter relevant tutor context. Guidance returns help/wait, target and message; it does not control progression. Treadmill context distinguishes selected settings from the observed run.
 
@@ -95,3 +96,17 @@ One durable session record per study key is created using Blobs `onlyIfNew`, so 
 Validation: 32 automated tests passed, the production build passed, and the packaged Netlify function check passed with external requests blocked. Tests cover simultaneous starts in both conditions with atomic memory storage, consumed-key reimport/rejection, forged tokens, incomplete records after failed starts, direct-key exports, completion only after post-test submission, and generation of 1,000 unique keys across both conditions. The real SDK/emulator verifies sequential conditional-write rejection and fresh-handler persistence. The SDK emulator uses a separate file existence check before rename, so it cannot validate simultaneous conditional-create atomicity; hosted enforcement relies on the documented [Netlify conditional writes](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). A deployed concurrency test remains an operational check. No billable AI calls were made.
 
 Targeted browser checks with development providers: reactive key `00427` and proactive key `93165` entered with the correct condition; drawing the first answer and entering the second answer retained task progress and drafts (`12.34` / `56.78`) after same-tab reload. Clearing tab storage and re-entering a consumed key showed one clear used-key message. The researcher table displayed the direct key and an explicit incomplete status. These are access/regression checks, not a new full learning-flow or live-model validation.
+
+## Treadmill and interface improvements - 3 December 2026
+
+Implemented TREAD-01 and UI-01 through UI-03: editable prediction choices until reveal, compact header with progress fixed to the top edge, developer-only Previous/Next page shortcuts, revised key-entry wording and error styling, and one highlighted formula-response container with colored parameter lines. Session responses expose the server developerEnabled setting, including after reload; hosted sessions disable it. Review shortcuts change stages without fabricating answers, submissions or completion.
+
+Validation: all 32 existing tests and the production build passed. Added only assertions to existing API/hosting tests for the developer flag, then reran those 13 tests successfully. Targeted browser checks with development providers covered both conditions: repeated prediction changes, retained choice on reload, choices hidden during reveal, independent formula checks and retained completed wording, developer navigation bypass/end boundaries, entry-error colors, shared response border, top-edge progress and compact title. At 390 px there was no horizontal overflow; shortcuts hid when the session developer flag was disabled. Prediction browser checks used seeded paused states. No live AI calls or new test suites were needed.
+
+## TREAD-02 - 3 December 2026
+
+The treadmill scene now crops the top 60 SVG units, removes background guide lines and the previous-path label, and omits the visible simulation-state/teaching-disclaimer footer. State changes retain a visually hidden live announcement. Direction and speed controls sit directly below the treadmill within the same card; the single Run again button sits at the scene's top right and retains its exploration visibility and playback lock. Scene descriptions and the prediction badge are repositioned for the crop. The teaching model and faint previous trajectory/apex shadow are unchanged.
+
+Validation: production build and all 32 existing tests passed; no tests added. Every allowed speed's ascent remains below the crop, and the release position retains 12 SVG units of clearance above the ball. Browser verification in both support conditions remains unverified because the integrated browser failed to open and local Playwright is unavailable. No live AI calls were made. Desktop usability is the priority; mobile optimization is not a current requirement.
+
+TREAD-02 follow-up: removed the visible controls title and renamed the two labels to Treadmill direction/speed. The arrow now renders from selected settings rather than the recorded run: direction updates immediately and length scales with speed, without restarting ball or belt motion. No tests were run for this follow-up, as requested.

@@ -45,7 +45,6 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
     function drawPrevious(previous: Run | null) {
       const points = previous ? previous.ascent.map(toScreen) : [];
       element('previous-trajectory').setAttribute('d', points.map((point, i) => `${i ? 'L' : 'M'}${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(''));
-      element('previous-label').setAttribute('visibility', previous ? 'visible' : 'hidden');
       const shadow = element('previous-ball');
       shadow.setAttribute('visibility', previous ? 'visible' : 'hidden');
       if (previous) {
@@ -120,7 +119,6 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
       const after = previousMode === 'replay' ? replayClock : clock;
       beltOffset = (beltOffset + (active ? Math.max(0, after - before) : 0) * display.beltPixelsPerMetre * run.beltSpeed * run.direction) % 48;
       element('belt-texture').setAttribute('transform', `translate(${beltOffset} 0)`);
-      element('belt-arrow').setAttribute('transform', run.direction === 1 ? '' : 'translate(760 0) scale(-1 1)');
       drawBall(ball, sample(run, clock)); drawPath();
       frameId = requestAnimationFrame(frame);
     }
@@ -128,8 +126,9 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
     return () => { cancelAnimationFrame(frameId); container.removeEventListener('repeat-run', repeat); };
   }, []);
   return <div ref={root} className="simulation">
-    <div className="scene"><div className="scene-viewport">
-      <svg viewBox="0 0 760 490" role="img" aria-label="Ball and treadmill simulation. Motion is exaggerated for teaching.">
+    <div className="scene treadmill-scene"><div className="scene-viewport">
+      {explored && <button className="repeat-run" disabled={playing} onClick={() => root.current?.dispatchEvent(new Event('repeat-run'))}>Run again</button>}
+      <svg viewBox="0 60 760 430" role="img" aria-label="Ball and treadmill simulation. Motion is exaggerated for teaching.">
         <defs>
           <pattern id="belt-pattern" width="48" height="28" patternUnits="userSpaceOnUse"><path d="M0 1L-8 27M48 1L40 27" stroke="#a3b9ac" strokeWidth="2" /></pattern>
           <clipPath id="belt-clip"><rect x="70" y="430" width="620" height="28" rx="14" /></clipPath>
@@ -138,27 +137,25 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
           <g id="spin-shape" fill="none" stroke="#315f89" strokeWidth="1.8" markerEnd="url(#spin-head)"><path d="M20 0A20 20 0 0 0 0-20" /><path d="M-20 0A20 20 0 0 0 0 20" /></g>
         </defs>
         <rect width="760" height="490" fill="#f7f9f6" />
-        <path d="M70 103H690M70 211H690M70 319H690" stroke="#e7ece5" />
         <path id="drop-path" fill="none" stroke="#becbc2" strokeWidth="1.5" strokeDasharray="4 6" />
         <path id="previous-trajectory" fill="none" stroke="#667d91" strokeOpacity=".25" strokeWidth="2" strokeDasharray="5 6" />
         <g id="previous-ball" opacity=".18" visibility="hidden"><use href="#sphere-shape" /></g>
-        <text id="previous-label" x="24" y="29" fill="#71828e" fontSize="13" visibility="hidden">Dashed path: previous drop</text>
         <path id="trajectory" fill="none" stroke="#396f82" strokeOpacity=".38" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         <g aria-hidden="true"><rect x="60" y="427" width="640" height="40" rx="20" fill="#d4ded5" /><rect x="70" y="430" width="620" height="28" rx="14" fill="#596e62" />
           <g clipPath="url(#belt-clip)"><rect id="belt-texture" x="22" y="430" width="716" height="28" fill="url(#belt-pattern)" /></g>
           <path d="M108 466L102 478M652 466L658 478" stroke="#73877a" strokeWidth="6" strokeLinecap="round" />
-          <path id="belt-arrow" d="M349 444H411M404 439L411 444L404 449" fill="none" stroke="#f0f5ec" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <path id="belt-arrow" d={`M${380 - props.belt.beltSpeed * 4} 444H${380 + props.belt.beltSpeed * 4}M${373 + props.belt.beltSpeed * 4} 439L${380 + props.belt.beltSpeed * 4} 444L${373 + props.belt.beltSpeed * 4} 449`} transform={props.belt.direction === 1 ? undefined : 'translate(760 0) scale(-1 1)'} fill="none" stroke="#f0f5ec" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </g>
         <g id="ball"><g data-body=""><use href="#sphere-shape" /></g><g data-spin=""><use href="#spin-shape" /></g></g>
         <g id="ghost" opacity=".27" visibility="hidden"><g data-body=""><use href="#sphere-shape" /></g><g data-spin=""><use href="#spin-shape" /></g></g>
-        <g id="pause-badge" visibility="hidden"><rect x="22" y="22" width="191" height="36" rx="7" fill="#eee5d0" /><path d="M38 33V47M44 33V47" stroke="#78633c" strokeWidth="3" /><text x="57" y="45" fill="#655536" fontSize="14">Paused · prediction</text></g>
+        <g id="pause-badge" transform="translate(0 60)" visibility="hidden"><rect x="22" y="22" width="191" height="36" rx="7" fill="#eee5d0" /><path d="M38 33V47M44 33V47" stroke="#78633c" strokeWidth="3" /><text x="57" y="45" fill="#655536" fontSize="14">Paused · prediction</text></g>
       </svg>
       {!confirmations.ball && <div className="scene-callout ball-callout"><p>This is a tennis ball.</p><button onClick={() => confirm('ball')} aria-label="Close tennis ball description" className="quiet close-popup" title="Close">×</button></div>}
       {!confirmations.belt && <div className="scene-callout belt-callout"><p>This is a running treadmill.</p><button onClick={() => confirm('belt')} aria-label="Close treadmill description" className="quiet close-popup" title="Close">×</button></div>}
-    </div><div className="scene-status"><span role="status">{status}</span><span>Teaching model · motion exaggerated</span></div></div>
-    {explored && <section className="controls" aria-label="Treadmill Controls"><h2 className="controls-title">Treadmill Controls</h2><div className="control-grid">
-      <div><div className="control-heading"><span className="control-label" id="direction-label">Belt direction</span>{props.directionHelp}</div><div className="direction-toggle" data-direction={props.belt.direction} role="group" aria-labelledby="direction-label"><span className="direction-thumb" aria-hidden="true" /><button disabled={playing} aria-pressed={props.belt.direction === -1} onClick={() => props.onBelt({ ...props.belt, direction: -1 })}>← Left</button><button disabled={playing} aria-pressed={props.belt.direction === 1} onClick={() => props.onBelt({ ...props.belt, direction: 1 })}>Right →</button></div></div>
-      <div><div className="control-heading"><label htmlFor="belt-speed">Belt speed</label>{props.speedHelp}</div><output className="belt-speed-output">{props.belt.beltSpeed.toFixed(1)} m/s</output><input id="belt-speed" disabled={playing} type="range" min="6" max="10" step="0.5" value={props.belt.beltSpeed} aria-valuetext={`${props.belt.beltSpeed} metres per second`} onChange={e => props.onBelt({ ...props.belt, beltSpeed: Number(e.target.value) })} /><div className="range-labels"><span>6 m/s</span><span>10 m/s</span></div></div>
-    </div><div className="run-row"><p>Changes apply to the next run.</p><button disabled={playing} onClick={() => root.current?.dispatchEvent(new Event('repeat-run'))}>Run again</button></div></section>}
-  </div>;
+    </div><span className="simulation-announcement" role="status">{status}</span>
+    {explored && <section className="controls" aria-label="Treadmill Controls"><div className="control-grid">
+      <div><div className="control-heading"><span className="control-label" id="direction-label">Treadmill direction</span>{props.directionHelp}</div><div className="direction-toggle" data-direction={props.belt.direction} role="group" aria-labelledby="direction-label"><span className="direction-thumb" aria-hidden="true" /><button disabled={playing} aria-pressed={props.belt.direction === -1} onClick={() => props.onBelt({ ...props.belt, direction: -1 })}>← Left</button><button disabled={playing} aria-pressed={props.belt.direction === 1} onClick={() => props.onBelt({ ...props.belt, direction: 1 })}>Right →</button></div></div>
+      <div><div className="control-heading"><label htmlFor="belt-speed">Treadmill speed</label>{props.speedHelp}</div><output className="belt-speed-output">{props.belt.beltSpeed.toFixed(1)} m/s</output><input id="belt-speed" disabled={playing} type="range" min="6" max="10" step="0.5" value={props.belt.beltSpeed} aria-valuetext={`${props.belt.beltSpeed} metres per second`} onChange={e => props.onBelt({ ...props.belt, beltSpeed: Number(e.target.value) })} /><div className="range-labels"><span>6 m/s</span><span>10 m/s</span></div></div>
+    </div><p className="next-run-note">Changes apply to the next run.</p></section>}
+  </div></div>;
 });

@@ -1,6 +1,12 @@
 @import '../prototype/treadmill.css';
 
-.development-notice { font-size: 12px; color: #627586; background: #e2e9ed; padding: 9px 24px; }
+main { padding-top: 18px; }
+.progress { position: fixed; top: 0; left: 0; right: 0; z-index: 10; margin: 0; border-radius: 0; }
+.progress span { border-radius: 0; }
+.activity-header { gap: 12px; margin-bottom: 16px; }
+.activity-header h1 { font-size: 19px; margin: 0; }
+.developer-navigation { display: flex; gap: 8px; flex-shrink: 0; }
+.developer-navigation button { padding: 5px 10px; font-size: 12px; }
 h1:focus { outline: none; }
 button, input, textarea, select { touch-action: manipulation; }
 input:not([type=range]), select { font: inherit; color: #263c50; padding: 9px 11px; border: 1px solid #a6bdce; background: #fcfdff; border-radius: 6px; width: 100%; }
@@ -8,6 +14,8 @@ input:not([type=range]), select { font: inherit; color: #263c50; padding: 9px 11
 .entry h1 { font-size: 24px; }
 .entry input { margin-bottom: 20px; }
 .entry button { width: 100%; }
+.entry .entry-error { color: #b42332; }
+.entry input[aria-invalid=true] { border-color: #b42332; }
 .placeholder { max-width: 680px; margin: 35px auto; padding: 30px; }
 .placeholder p { max-width: 570px; }
 .continue-action, .reveal-action { margin-top: 23px; }
@@ -41,7 +49,7 @@ input:not([type=range]), select { font: inherit; color: #263c50; padding: 9px 11
 .tutor-bubble button { font-size: 12px; padding: 6px 10px; }
 .guidance-status { font-size: 12px; color: #62788a; }
 .formula-layout { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr); gap: 27px; align-items: start; }
-.formula-task { border-left: 1px solid #bfced6; padding-left: 24px; }
+.formula-task { padding: 20px; }
 .formula-task>h2 { margin-bottom: 8px; font-size: 18px; }
 .formula-task>p { font-size: 13px; margin-bottom: 16px; }
 .parameter-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
@@ -58,7 +66,7 @@ input:not([type=range]), select { font: inherit; color: #263c50; padding: 9px 11
 .parameter-control output { display: block; font-size: 11px; float: none; text-align: right; min-height: 17px; }
 .parameter-name { display: flex; align-items: start; gap: 5px; min-height: 45px; font-size: 12px; color: #536d7e; }
 .parameter-symbol { color: var(--parameter); font-size: 16px; line-height: 1; }
-.parameter-answer { position: relative; padding: 13px 15px; border-left: 3px solid var(--parameter); margin-bottom: 12px; overflow: visible; }
+.parameter-answer { position: relative; padding: 0 0 0 13px; border-left: 3px solid var(--parameter); margin-top: 20px; overflow: visible; }
 .parameter-answer .answer-card textarea { min-height: 55px; font-size: 13px; padding: 8px; margin-bottom: 10px; }
 .parameter-answer .answer-card button:not(.help) { padding: 6px 12px; font-size: 12px; }
 .formula { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; border: 1px solid var(--border); border-radius: 9px; background: white; margin-top: 18px; padding: 17px 12px; }
@@ -112,8 +120,13 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 .control-heading label, .control-heading .control-label, .control-heading .help-anchor { margin: 0; }
 .control-heading .help-anchor:has(.tutor-bubble) { width: 100%; }
 .belt-speed-output { display: block; float: none; text-align: right; font-size: 13px; }
+.treadmill-scene .controls { margin: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0 0 9px 9px; box-shadow: none; }
+.treadmill-scene .repeat-run { position: absolute; top: 16px; right: 16px; z-index: 1; }
+.treadmill-scene .ball-callout { top: 0; }
+.next-run-note { margin: 12px 0 0; font-size: 12px; }
+.simulation-announcement { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
-@media (max-width: 900px) { .formula-layout { grid-template-columns: 1fr; }.formula-task { border-left: 0; padding: 24px 0 0; border-top: 1px solid #bfced6; }.formula-task .parameter-answer { margin-bottom: 15px; } }
+@media (max-width: 900px) { .formula-layout { grid-template-columns: 1fr; }.formula-task { padding: 20px; }.formula-task .parameter-answer { margin-bottom: 15px; } }
 @media (max-width: 480px) { .parameter-controls { gap: 6px; }.parameter-control { padding: 10px 6px; }.parameter-name { min-height: 60px; font-size: 10px; }.parameter-symbol { font-size: 13px; }.parameter-control output { font-size: 9px; }.formula { gap: 0; }.formula>div { font-size: 12px; gap: 2px; }.formula-term { min-width: 24px; font-size: 17px; padding: 2px; }.formula sub { font-size: 8px; }.concept-chain { gap: 8px; font-size: 12px; }.introduction { padding: 20px; }.developer-form { grid-template-columns: 1fr; }.entry { margin: 30px auto; } }
 @media (max-width: 600px) { .parameter-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }.parameter-control { padding: 12px; }.parameter-control label { min-height: 20px; }.parameter-control output { font-size: 11px; } }
 
@@ -147,3 +160,5 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 .formula sub { position: relative; top: .3em; vertical-align: baseline; line-height: 0; }
 .parameter-control label { display: block; padding-right: 0; min-height: 3.5em; line-height: 1.35; overflow-wrap: anywhere; }
 .parameter-control:has(.help) { padding-top: 43px; }
+
+@media (max-width: 480px) { .activity-header { align-items: flex-start; }.activity-header h1 { font-size: 17px; }.developer-navigation { gap: 5px; }.developer-navigation button { padding: 5px 7px; } }

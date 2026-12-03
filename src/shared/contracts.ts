@@ -24,6 +24,7 @@ export type BeltSettings = { beltSpeed: number; direction: number };
 export interface SessionInfo {
   sessionId: string; participantKey: string; condition: Condition;
   skipSeconds: number; thinkingTime: ThinkingTime; aiMode: 'development' | 'live';
+  developerEnabled?: boolean;
 }
 export interface Answer {
   text: string; status: AnswerStatus; feedback: string; revision: number; checks: number;
