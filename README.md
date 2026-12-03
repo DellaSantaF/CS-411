@@ -30,7 +30,7 @@ Open **http://127.0.0.1:5173/**. The API runs locally on port 3001. Without a lo
 | `DEMO-R7K2` | Reactive: AI Help beside each simulation control |
 | `DEMO-P9M4` | Proactive: no learner-requested help controls |
 
-These keys are for local development only; hosted demo/developer access is disabled. Each key entry creates a new session/attempt ID under the same participant ID. Progress stays in the current tab. Local Node development keeps server records in memory and loses them on restart; hosted functions persist authentication, tutor context, counters and minimum records in private Blobs. Use one tab per attempt.
+These keys are for local development only; hosted demo/developer access is disabled. Each demo key entry creates a fresh review session. Generated study keys allow exactly one participation, even if it remains incomplete. Progress stays in the current tab. Local Node development keeps server records in memory and loses them on restart; hosted functions persist authentication, tutor context, counters and minimum records in private Blobs. Use one tab per attempt.
 
 For a production-style local preview:
 
@@ -73,7 +73,7 @@ npm.cmd run keys -- --condition reactive --count 10
 npm.cmd run keys -- --condition proactive --count 10
 ```
 
-This creates or appends to the private, ignored server mapping `participants.local.json` and writes a private `participant-keys-*.csv` handout list. Give each participant only their key. The mapping stores a hash of each key, a random participant ID, and its assigned condition; raw keys are in the handout CSV. For local Node development, restart the API to load new mappings. For hosting, upload the hashed mapping at `/admin`; no restart is needed. Key re-entry creates another attempt for the same participant/condition; researchers exclude duplicates by session ID.
+This creates or appends to the private, ignored server mapping `participants.local.json` and writes a private `participant-keys-*.csv` handout list. Give each participant only their key. Keys are unique five-digit numeric strings (for example `00427`). The mapping contains only `{ "key": "00427", "condition": "reactive" }` records; the handout CSV contains `participant_key,condition`. Import key columns as Text in spreadsheet programs to retain leading zeros. Research exports reference the key directly; keep the person-to-key mapping separately with researchers. For local Node development, restart the API to load new mappings. For hosting, upload the JSON mapping at `/admin`; no restart is needed. First entry consumes the key server-side. Re-entering a used key is rejected, including after abandonment or completion. Reloading the same tab retains authentication and progress; closing it or losing its saved state does not provide a restart. Completion means successful post-test submission, and `sessions.csv` explicitly reports `completed=true/false`. For hosted pilot testing, issue fresh study keys; reusable demo keys are local only. See the hosting guide for the clean storage transition.
 
 Set `DEVELOPER_TOOLS=0` in an ignored `.env` file to disable developer endpoints and the demo keys, then restart the server. Generated participant keys continue working. Hosted functions persist minimum records; download them through `/admin`. The user has accepted the version-one learning experience. Outstanding pre-study requirements are tracked in [open items](./open-items.md).
 

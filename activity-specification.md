@@ -1,6 +1,6 @@
 # Magnus effect activity specification
 
-Updated 1 December 2026. Working prototype; the user confirms live AI integration and learning experience are sufficient for the first classroom version (20–30 participants). The interface and simulation presentation were approved on 5 November. This document records the current behavior to preserve when making improvements.
+Updated 3 December 2026. Working prototype; the user confirms live AI integration and learning experience are sufficient for the first classroom version (20–30 participants). The interface and simulation presentation were approved on 5 November. This document records the current behavior to preserve when making improvements.
 
 Read [integration notes](./integration-notes.md) for implementation and verification, and [open items](./open-items.md) for unresolved work. New user instructions take precedence. The original source was Group_Magnus_M3.pdf (Group M, EPFL, 8 October 2026); subsequent approved changes supersede it.
 
@@ -21,12 +21,19 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 | Introduction | Illustrated spin -> pressure difference -> deflecting force, with a backspin tennis example. Continue opens formula discovery. |
 | Formula discovery | Explore all four sliders in any order; describe and Check each independently. All four must be Discovered or Revealed to enable Continue. |
 
+## Participant access
+
+- Study keys are unique five-digit strings; leading zeros are significant. Keys assign condition server-side and identify participants directly in collected data. The researcher keeps any person-to-key mapping separately.
+- Each study key permits one participation. First entry consumes it atomically; another entry is rejected even if the participation is incomplete. Same-tab reload retains authentication and progress. Closing the tab or losing its saved state does not restart or recover participation by key entry.
+- Completion means successful submission of all six post-test answers after the pre-test. The researcher list and session export explicitly show `completed`; simply visiting the post-test is incomplete.
+- Local demo keys remain reusable when developer tools are enabled. Hosted pilots use fresh study keys. Technical-interruption safeguards remain in place.
+
 ## Assessments
 
 - The same six questions are presented before the treadmill and after formula discovery. They have no AI support, correctness feedback, or scoring feedback; participants work from their current understanding.
 - The pre-test must be submitted before entering the treadmill. The post-test is submitted after formula discovery, followed by a completion message.
 - Current task, completed responses, text drafts, and the vector drawing are retained in the current tab's session storage. Only a completed assessment is sent to the server.
-- Each answer is recorded as an `assessment_answer` event, with stage `pretest` or `posttest`, target `task_1` through `task_6`, and the response in `text`. An `assessment_submitted` event marks the end of each set. Participant ID, session ID, and condition are assigned by the authenticated activity session; both assessments appear in that session's event export.
+- Each answer is recorded as an `assessment_answer` event, with stage `pretest` or `posttest`, target `task_1` through `task_6`, and the response in `text`. An `assessment_submitted` event marks the end of each set. Participant key, session ID, and condition are assigned by the authenticated activity session; both assessments appear in that session's event export.
 - Assessment submission uses the activity API, not the standalone Netlify form. A failed submission does not advance the activity; identical retries are idempotent.
 
 ## Treadmill

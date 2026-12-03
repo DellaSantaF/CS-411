@@ -20,8 +20,8 @@ test('session assignment, Check-only evaluation privacy, technical failure, and 
   const r2 = (await call('session', '', { key: 'DEMO-R7K2' })).value;
   const proactive = (await call('session', '', { key: 'DEMO-P9M4' })).value;
   assert.equal(r1.session.condition, 'reactive'); assert.equal(proactive.session.condition, 'proactive');
-  assert.match(r1.session.participantId, /^[0-9a-f-]{36}$/);
-  assert.equal(r1.session.participantId, r2.session.participantId);
+  assert.equal(r1.session.participantKey, 'DEMO-R7K2');
+  assert.equal(r1.session.participantKey, r2.session.participantKey);
   assert.notEqual(r1.session.sessionId, r2.session.sessionId);
   assert.equal(r1.session.skipSeconds, 240);
   assert.equal((await call('developer', r1.token)).value.checks.length, 0);

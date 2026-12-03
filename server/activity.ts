@@ -1,9 +1,9 @@
 import { memoryStorage } from './storage.ts';
 import type { Storage } from './storage.ts';
-import { csv, eventColumns, sessionColumns, importParticipants, isAdmin, keyHash, tokenHash, validateParticipants } from './records.ts';
+import { csv, eventColumns, sessionColumns, importParticipants, isAdmin, tokenHash, validateParticipants } from './records.ts';
 import type { Participant, Event } from './records.ts';
 
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -43,9 +43,9 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
       throw error;
     }
   }
-  async function save(session: Session) { await storage.put('sessions', session.authKey, session); }
+  async function save(session: Session) { await storage.put('sessions', session.info.sessionId, session); }
   async function event(session: Session, event_type: string, values: Partial<Event> = {}) {
-    const record: Event = { event_id: randomUUID(), participant_id: session.info.participantId, session_id: session.info.sessionId,
+    const record: Event = { event_id: randomUUID(), participant_key: session.info.participantKey, session_id: session.info.sessionId,
       condition: session.info.condition, server_time: new Date().toISOString(), event_type, stage: session.stage, ...values };
     await storage.put('events', `${record.session_id}/${record.event_id}`, record);
   }
@@ -53,13 +53,14 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
     try { await importParticipants(storage, validateParticipants(JSON.parse(await readFile(resolve('participants.local.json'), 'utf8')))); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   }
-  if (developerEnabled) for (const [key, condition] of [['DEMO-R7K2', 'reactive'], ['DEMO-P9M4', 'proactive']] as const) {
-    await storage.create('participants', keyHash(key), { keyHash: keyHash(key), participantId: randomUUID(), condition });
-  }
+  const demoParticipants: Participant[] = developerEnabled ? [
+    { key: 'DEMO-R7K2', condition: 'reactive' }, { key: 'DEMO-P9M4', condition: 'proactive' },
+  ] : [];
   async function authenticated(request: Request) {
     const token = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
-    const session = await storage.get<Session>('sessions', tokenHash(token));
-    if (!session) throw new HttpError(401, 'Enter your participant key to begin.');
+    const id = token.split('.')[0];
+    const session = /^(?:[0-9]{5}|[a-f0-9-]{36})$/.test(id) ? await storage.get<Session>('sessions', id) : null;
+    if (!session || !timingSafeEqual(Buffer.from(session.authKey), Buffer.from(tokenHash(token)))) throw new HttpError(401, 'Enter your participant key to begin.');
     return session;
   }
   const json = (status: number, value: unknown) => Response.json(value, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
@@ -136,8 +137,9 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         }
         if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.');
         const summaries = async () => (await storage.list<Session>('sessions')).map(s => ({
-          participant_id: s.info.participantId, session_id: s.info.sessionId, condition: s.info.condition,
+          participant_key: s.info.participantKey, session_id: s.info.sessionId, condition: s.info.condition,
           started_at: s.startedAt, stage: s.stage, ai_calls_used: s.calls, ai_call_limit: s.callLimit,
+          completed: !!s.assessments?.posttest,
           ai_limit_reached: s.limitReached, ai_limit_reached_at: s.limitReachedAt,
           attempt_ended: s.ended || !!s.pending, technical_error: s.technicalError || (s.pending ? 'Unfinished request; may still be running.' : ''),
         }));
@@ -145,7 +147,7 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         const name = url.pathname.slice('/api/admin/'.length);
         if (name === 'sessions.csv' || name === 'events.csv') {
           const sessionId = url.searchParams.get('session_id');
-          if (name === 'events.csv' && (!sessionId || !/^[a-f0-9-]{36}$/.test(sessionId))) throw new HttpError(400, 'Choose a session_id or use the admin download button to export all sessions.');
+          if (name === 'events.csv' && (!sessionId || !/^(?:[0-9]{5}|[a-f0-9-]{36})$/.test(sessionId))) throw new HttpError(400, 'Choose a session_id or use the admin download button to export all sessions.');
           const content = name === 'sessions.csv' ? csv(sessionColumns, await summaries()) : csv(eventColumns, await storage.list<Event>('events', `${sessionId}/`));
           return new Response(content, { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="${name}"` } });
         }
@@ -153,13 +155,18 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
       }
       if (url.pathname === '/api/session' && request.method === 'POST') {
         const data = await body(request);
-        const participant = await storage.get<Participant>('participants', keyHash(typeof data.key === 'string' ? data.key : ''));
+        const key = typeof data.key === 'string' ? data.key.trim().toUpperCase() : '';
+        const demo = demoParticipants.find(p => p.key === key);
+        const participant = demo ?? (/^[0-9]{5}$/.test(key) ? await storage.get<Participant>('participants', key) : null);
         if (!participant) throw new HttpError(400, 'This key was not recognized. Check the key provided for your session.');
         const settings = defaults();
-        const info: SessionInfo = { sessionId: randomUUID(), participantId: participant.participantId, condition: participant.condition,
+        const info: SessionInfo = { sessionId: demo ? randomUUID() : participant.key, participantKey: participant.key, condition: participant.condition,
           skipSeconds: settings.skipSeconds, thinkingTime: settings.thinkingTime, aiMode: providers.mode };
-        const token = randomBytes(32).toString('hex');
-        active = { info, settings, checks: [], guidance: [], assessments: {}, calls: 0, pending: 0, lastProactive: 0, authKey: tokenHash(token), startedAt: new Date().toISOString(), stage: 'pretest', callLimit: maxLiveCalls, limitReached: false, limitReachedAt: '', ended: false, technicalError: '' };
+        const token = `${info.sessionId}.${randomBytes(32).toString('hex')}`;
+        const candidate: Session = { info, settings, checks: [], guidance: [], assessments: {}, calls: 0, pending: 0, lastProactive: 0, authKey: tokenHash(token), startedAt: new Date().toISOString(), stage: 'pretest', callLimit: maxLiveCalls, limitReached: false, limitReachedAt: '', ended: false, technicalError: '' };
+        // The participation itself consumes the key atomically, including across function instances.
+        if (!await storage.create('sessions', info.sessionId, candidate)) throw new HttpError(409, "This key has already been used. Please contact the researcher if you couldn't complete the experiment.");
+        active = candidate;
         mutating = true;
         await save(active); await event(active, 'session_started');
         return await reply(200, { token, session: info });
@@ -257,7 +264,7 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
       throw new HttpError(404, 'Not found.');
     } catch (error) {
       const known = error instanceof HttpError;
-      const fatal = !known || (error as HttpError).status === 409;
+      const fatal = !known || (error as HttpError).status === 409 && !!active;
       if (active && mutating) {
         if (fatal) { active.ended = true; active.technicalError = 'Technical interruption; review attempt.'; }
         active.pending = 0;

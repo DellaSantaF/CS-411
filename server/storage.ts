@@ -23,7 +23,7 @@ export function memoryStorage(): Storage {
 export function blobStorage(options: Pick<GetStoreOptions, 'siteID' | 'token' | 'apiURL' | 'edgeURL' | 'uncachedEdgeURL'> = {}): Storage {
   // Named stores are private and site-wide (not deploy stores). No public URLs.
   const stores = Object.fromEntries((['participants', 'sessions', 'events'] as const)
-    .map(n => [n, getStore({ ...options, name: `magnus-${n}`, consistency: 'strong' })]));
+    .map(n => [n, getStore({ ...options, name: `magnus-${n}-v2`, consistency: 'strong' })]));
   return {
     async get(n, k) { return stores[n].get(k, { type: 'json', consistency: 'strong' }); },
     async put(n, k, value) { await stores[n].setJSON(k, value); },

@@ -1,21 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { BlobsServer } from '@netlify/blobs/server';
 import { createActivityHandler } from '../server/activity.ts';
 import { blobStorage, memoryStorage } from '../server/storage.ts';
 import type { Storage } from '../server/storage.ts';
-import { csv, keyHash, tokenHash } from '../server/records.ts';
+import { csv } from '../server/records.ts';
 import type { Providers } from '../server/ai/providers.ts';
 import type { GuidanceContext } from '../server/ai/contracts.ts';
 import { requestQueue } from '../src/request-queue.ts';
 
 const secret = 'test-only-researcher-password';
 const mapping = [
-  { keyHash: keyHash('R-TEST'), participantId: randomUUID(), condition: 'reactive' },
-  { keyHash: keyHash('P-TEST'), participantId: randomUUID(), condition: 'proactive' },
+  { key: '00427', condition: 'reactive' },
+  { key: '93165', condition: 'proactive' },
 ];
 const snapshot = { stage: 'formula', phase: 'exploration', target: 'formula-scene', drafts: {}, outcomes: {}, parameters: {}, recentInteractions: [], elapsedMs: 100000, timeWithoutProgressMs: 100000 };
 const mock = (contexts: GuidanceContext[] = []): Providers => ({
@@ -41,15 +40,19 @@ test('Blobs adapter persists fresh-instance authentication, isolated overlapping
   const call = async (path: string, token = '', data?: unknown) => (await fixture(blobStorage(options), mock(contexts)))(path, token, data);
   assert.equal((await call('admin/import', '', { participants: mapping })).status, 401);
   assert.equal((await call('admin/import', secret, { participants: mapping })).status, 200);
-  assert.equal((await call('admin/import', secret, { participants: mapping.map(p => ({ condition: p.condition, keyHash: p.keyHash, participantId: p.participantId })) })).status, 200);
+  assert.equal((await call('admin/import', secret, { participants: mapping.map(p => ({ condition: p.condition, key: p.key })) })).status, 200);
   assert.equal((await call('admin/import', secret, { participants: [{ ...mapping[0], condition: 'proactive' }] })).status, 409);
   assert.equal((await call('session', '', { key: 'DEMO-R7K2' })).status, 400);
-  const [r, p] = await Promise.all(['R-TEST', 'P-TEST'].map(async key => (await call('session', '', { key, condition: 'ignored' })).json()));
+  // The SDK emulator checks file existence before writing and does not emulate atomic concurrent creates.
+  // Exercise real SDK conditional rejection here; overlapping starts are checked against atomic storage below.
+  const [r, p] = await Promise.all(['00427', '93165'].map(async key => (await call('session', '', { key, condition: 'ignored' })).json()));
+  assert.equal((await call('admin/import', secret, { participants: mapping })).status, 200);
   assert.notEqual(r.session.sessionId, p.session.sessionId);
   assert.equal(r.session.condition, 'reactive'); assert.equal(p.session.condition, 'proactive');
-  const again = await (await call('session', '', { key: 'R-TEST' })).json();
-  assert.equal(again.session.participantId, r.session.participantId); assert.notEqual(again.session.sessionId, r.session.sessionId);
+  assert.equal(r.session.participantKey, '00427'); assert.equal(p.session.participantKey, '93165');
+  assert.equal((await call('session', '', { key: '00427' })).status, 409);
   assert.equal((await call('session', r.token)).status, 200);
+  assert.equal((await call('session', `${r.session.sessionId}.wrong-secret`)).status, 401);
   assert.equal((await call('admin/events.csv', r.token)).status, 401);
   assert.equal((await call('developer', r.token)).status, 404);
   const text = '=HYPERLINK("bad"),\nsecond line';
@@ -60,17 +63,18 @@ test('Blobs adapter persists fresh-instance authentication, isolated overlapping
   for (const response of responses) { assert.equal(response.status, 200); assert.equal((await response.text()).includes('PRIVATE_DIAGNOSTIC'), false); }
   await call('evaluate', r.token, { field: 'rho', text, revision: 2 }); // cached, free
   await call('tutor', r.token, { requested: true, context: { ...snapshot, target: 'slider-rho' } }); // untouched slider, local/free
-  assert.equal((await blobStorage(options).get<any>('sessions', tokenHash(r.token))).calls, 1);
+  assert.equal((await blobStorage(options).get<any>('sessions', r.session.sessionId)).calls, 1);
   await call('tutor', p.token, { requested: false, context: { ...snapshot, drafts: { cl: 'P answer' } } }); // wait uses last allowance
   assert.equal(contexts[0].checkedAnswers[0].text, 'P answer');
   assert.equal(JSON.stringify(contexts).includes('HYPERLINK'), false);
-  const stored = await blobStorage(options).get<any>('sessions', tokenHash(p.token));
+  const stored = await blobStorage(options).get<any>('sessions', p.session.sessionId);
   assert.equal(stored.calls, 2); assert.equal(stored.limitReached, true); assert.ok(stored.limitReachedAt);
   assert.equal(await blobStorage(options).get('sessions', p.token), null, 'raw bearer tokens are not lookup keys');
   assert.equal((await call('evaluate', p.token, { field: 'v', text: 'new', revision: 1 })).status, 429);
   const sessions = await (await call('admin/sessions.csv', secret)).text();
-  const events = (await Promise.all([r, p, again].map(async s => (await call(`admin/events.csv?session_id=${s.session.sessionId}`, secret)).text()))).join('');
-  assert.ok(sessions.includes('ai_limit_reached_at')); assert.ok(sessions.includes('"true"')); assert.ok(sessions.includes(again.session.sessionId), 'incomplete attempt exported');
+  assert.equal((await (await call('admin/sessions', secret)).json()).length, 2);
+  const events = (await Promise.all([r, p].map(async s => (await call(`admin/events.csv?session_id=${s.session.sessionId}`, secret)).text()))).join('');
+  assert.ok(sessions.includes('ai_limit_reached_at')); assert.ok(sessions.includes('"true"')); assert.ok(sessions.includes(r.session.sessionId), 'incomplete attempt exported');
   assert.ok(events.includes('ai_limit_blocked'), events); assert.ok(events.includes('tutor_wait')); assert.ok(events.includes('evaluation_result'));
   assert.ok(events.includes("'=HYPERLINK")); assert.ok(events.includes('""bad""')); assert.ok(events.includes('\nsecond line'));
   assert.equal((sessions + events).includes(r.token), false); assert.equal(events.includes('PRIVATE_DIAGNOSTIC'), false);
@@ -82,7 +86,9 @@ test('pre- and post-test answers are saved as distinct events within the authent
   const storage = memoryStorage();
   const call = await fixture(storage);
   await call('admin/import', secret, { participants: mapping });
-  const session = await (await call('session', '', { key: 'R-TEST' })).json();
+  const session = await (await call('session', '', { key: '00427' })).json();
+  const summary = async () => (await (await call('admin/sessions', secret)).json())[0];
+  assert.equal((await summary()).completed, false);
   const pretestAnswers = [
     'Arrow placed from (200, 150) to (280, 150)',
     '1.0',
@@ -99,8 +105,12 @@ test('pre- and post-test answers are saved as distinct events within the authent
   for (const stage of ['treadmill', 'introduction', 'formula', 'posttest']) {
     assert.equal((await call('record', session.token, { stage })).status, 200);
   }
+  assert.equal((await summary()).completed, false, 'entering post-test is not completion');
   const posttestAnswers = pretestAnswers.map((answer, index) => `Post-test ${index + 1}: ${answer}`);
   assert.deepEqual(await (await call('assessment', session.token, { phase: 'posttest', answers: posttestAnswers })).json(), { saved: true, phase: 'posttest' });
+  assert.equal((await summary()).completed, true);
+  assert.equal((await call('session', '', { key: '00427' })).status, 409);
+  assert.equal((await call('session', session.token)).status, 200, 'completed participation remains readable on reload');
 
   const records = await storage.list<any>('events', `${session.session.sessionId}/`);
   const answerRecords = records.filter(record => record.event_type === 'assessment_answer');
@@ -108,13 +118,13 @@ test('pre- and post-test answers are saved as distinct events within the authent
   assert.deepEqual(new Set(answerRecords.map(record => record.stage)), new Set(['pretest', 'posttest']));
   assert.equal(answerRecords.find(record => record.stage === 'pretest' && record.target === 'task_1').text, pretestAnswers[0]);
   assert.equal(answerRecords.find(record => record.stage === 'posttest' && record.target === 'task_6').text, posttestAnswers[5]);
-  assert.ok(answerRecords.every(record => record.participant_id === session.session.participantId
+  assert.ok(answerRecords.every(record => record.participant_key === session.session.participantKey
     && record.session_id === session.session.sessionId && record.condition === 'reactive'));
   const exported = await (await call(`admin/events.csv?session_id=${session.session.sessionId}`, secret)).text();
   assert.ok(exported.includes('assessment_answer'));
   assert.ok(exported.includes('"pretest","task_1"'));
   assert.ok(exported.includes('"posttest","task_6"'));
-  assert.ok(exported.includes(session.session.participantId));
+  assert.ok(exported.includes(session.session.participantKey));
   assert.ok(exported.includes(session.session.sessionId));
 });
 
@@ -128,7 +138,7 @@ test('reservation, last allowance, failed provider and no replay across fresh ha
   } }) };
   const call = await fixture(storage, providers, 1);
   await call('admin/import', secret, { participants: mapping });
-  const session = await (await call('session', '', { key: 'R-TEST' })).json();
+  const session = await (await call('session', '', { key: '00427' })).json();
   const response = await call('evaluate', session.token, { field: 'rho', text: 'air', revision: 1 });
   assert.equal(response.status, 503); assert.equal((await response.text()).includes('private provider'), false);
   assert.equal((await call('evaluate', session.token, { field: 'rho', text: 'air', revision: 1 })).status, 409);
@@ -143,7 +153,7 @@ test('failed reservation prevents provider invocation and ends attempt instead o
   const storage: Storage = { ...base, async put(n, k, value) { if (fail && n === 'sessions' && (value as any).calls === 1) throw new Error('storage unavailable'); await base.put(n, k, value); } };
   const call = await fixture(storage, { ...mock(), evaluator: () => ({ async evaluate() { attempts++; return { accepted: true, diagnostics: [] }; } }) });
   await call('admin/import', secret, { participants: mapping });
-  const session = await (await call('session', '', { key: 'R-TEST' })).json(); fail = true;
+  const session = await (await call('session', '', { key: '00427' })).json(); fail = true;
   assert.equal((await call('evaluate', session.token, { field: 'rho', text: 'air', revision: 1 })).status, 503);
   assert.equal(attempts, 0);
   assert.equal((await call('evaluate', session.token, { field: 'rho', text: 'air', revision: 1 })).status, 409);
@@ -168,7 +178,7 @@ test('successful queued checks and tutor mutations retain independent histories 
   const providers: Providers = { ...mock(), tutor: () => ({ async assess(context) { return { decision: 'help', target: context.target, message: 'What do you observe?' }; } }) };
   const call = await fixture(storage, providers, 10);
   await call('admin/import', secret, { participants: mapping });
-  const session = await (await call('session', '', { key: 'R-TEST' })).json();
+  const session = await (await call('session', '', { key: '00427' })).json();
   const responses = await Promise.all([
     queue.run(() => call('evaluate', session.token, { field: 'cl', text: 'rotation', revision: 1 })),
     queue.run(() => call('record', session.token, { stage: 'formula' })),
@@ -176,7 +186,7 @@ test('successful queued checks and tutor mutations retain independent histories 
     queue.run(() => call('evaluate', session.token, { field: 'rho', text: 'density', revision: 1 })),
   ]);
   assert.ok(responses.every(response => response.status === 200));
-  const saved = await storage.get<any>('sessions', tokenHash(session.token));
+  const saved = await storage.get<any>('sessions', session.session.sessionId);
   assert.deepEqual(saved.checks.map((check: any) => check.field), ['cl', 'rho']);
   assert.equal(saved.guidance.length, 1); assert.equal(saved.calls, 3); assert.equal(saved.stage, 'formula');
 });
@@ -189,15 +199,55 @@ test('failed result persistence withholds success and prevents another provider 
   } };
   const call = await fixture(storage, { ...mock(), evaluator: () => ({ async evaluate() { attempts++; return { accepted: true, diagnostics: [] }; } }) });
   await call('admin/import', secret, { participants: mapping });
-  const session = await (await call('session', '', { key: 'R-TEST' })).json();
+  const session = await (await call('session', '', { key: '00427' })).json();
   const answer = { field: 'rho', text: 'density', revision: 1 };
   assert.equal((await call('evaluate', session.token, answer)).status, 503);
   assert.equal((await call('evaluate', session.token, answer)).status, 409);
   assert.equal(attempts, 1);
-  assert.equal((await storage.get<any>('sessions', tokenHash(session.token))).calls, 1);
+  assert.equal((await storage.get<any>('sessions', session.session.sessionId)).calls, 1);
 });
 
 test('CSV escapes quotes/newlines and neutralizes disguised learner formulas', () => {
   const value = csv(['text'], ['=1+1', '  @SUM(1)', '\t+1', '-1', 'a,"b"\nc'].map(text => ({ text })));
   assert.ok(value.includes("'=1+1")); assert.ok(value.includes("'  @SUM")); assert.ok(value.includes("'\t+1")); assert.ok(value.includes('a,""b""\nc'));
+});
+
+test('overlapping starts consume each key once, and reimport never unlocks used keys', async () => {
+  const storage = memoryStorage();
+  const call = await fixture(storage);
+  await call('admin/import', secret, { participants: mapping });
+  for (const { key, condition } of mapping) {
+    const responses = await Promise.all(Array.from({ length: 8 }, () => call('session', '', { key })));
+    assert.equal(responses.filter(r => r.status === 200).length, 1);
+    assert.equal(responses.filter(r => r.status === 409).length, 7);
+    const blocked = await responses.find(r => r.status === 409)!.json();
+    assert.equal(blocked.code, 'request_error', 'a used key is an entry rejection, not a technical failure');
+    assert.equal(blocked.message, "This key has already been used. Please contact the researcher if you couldn't complete the experiment.");
+    const started = await responses.find(r => r.status === 200)!.json();
+    assert.equal(started.session.participantKey, key);
+    assert.equal(started.session.condition, condition);
+    assert.equal((await call('session', started.token)).status, 200);
+    await call('admin/import', secret, { participants: mapping });
+    assert.equal((await call('session', '', { key })).status, 409);
+  }
+  const sessions = await (await call('admin/sessions', secret)).json();
+  assert.equal(sessions.length, 2);
+  assert.ok(sessions.every((s: any) => s.completed === false));
+});
+
+test('failed start after key reservation leaves one incomplete participation and cannot restart', async () => {
+  const base = memoryStorage();
+  const storage: Storage = { ...base, async put(n, k, value) {
+    if (n === 'events' && (value as any).event_type === 'session_started') throw new Error('failed start event');
+    await base.put(n, k, value);
+  } };
+  const call = await fixture(storage);
+  await call('admin/import', secret, { participants: mapping });
+  assert.equal((await call('session', '', { key: '00427' })).status, 503);
+  assert.equal((await call('session', '', { key: '00427' })).status, 409);
+  const sessions = await (await call('admin/sessions', secret)).json();
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].participant_key, '00427');
+  assert.equal(sessions[0].completed, false);
+  assert.equal(sessions[0].attempt_ended, true);
 });

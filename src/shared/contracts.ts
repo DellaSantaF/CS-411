@@ -22,7 +22,7 @@ export function targetField(target: HelpTarget): FieldId | null {
 }
 export type BeltSettings = { beltSpeed: number; direction: number };
 export interface SessionInfo {
-  sessionId: string; participantId: string; condition: Condition;
+  sessionId: string; participantKey: string; condition: Condition;
   skipSeconds: number; thinkingTime: ThinkingTime; aiMode: 'development' | 'live';
 }
 export interface Answer {

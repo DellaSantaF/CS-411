@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir } from 'node:fs/promises';
 import { resolve, join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createHash, randomUUID } from 'node:crypto';
 import { BlobsServer } from '@netlify/blobs/server';
 import { setEnvironmentContext } from '@netlify/blobs';
 import { zipFunctions } from '@netlify/zip-it-and-ship-it';
@@ -46,9 +45,9 @@ try {
   const { default: handler } = await import(pathToFileURL(entry));
   process.chdir(dirname(reference)); // Match deployed /var/task, away from the source tree.
   const call = (path, data, admin = false) => handler(new Request(`http://activity.test${path}`, { method: data ? 'POST' : 'GET', headers: admin ? { authorization: 'Bearer bundle-test-only' } : {}, ...(data ? { body: JSON.stringify(data) } : {}) }));
-  const participant = { keyHash: createHash('sha256').update('BUNDLE-TEST').digest('hex'), participantId: randomUUID(), condition: 'reactive' };
+  const participant = { key: '00427', condition: 'reactive' };
   assert.equal((await call('/.netlify/functions/api/admin/import', { participants: [participant] }, true)).status, 200);
-  const session = await (await call('/api/session', { key: 'BUNDLE-TEST' })).json();
+  const session = await (await call('/api/session', { key: '00427' })).json();
   assert.equal(session.session.aiMode, 'live'); assert.equal(session.session.condition, 'reactive');
   assert.equal((await call('/api/session', { key: 'DEMO-R7K2' })).status, 400);
   assert.equal((await call('/api/admin/sessions')).status, 401);
