@@ -188,6 +188,25 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 .parameter-notation sub { font-size: .65em; }
 .formula-result { white-space: nowrap; color: #28625b; }
 .formula-simulation .scene svg { border-radius: 9px; }
+.formula-explore { margin-top: 20px; }
+.formula-explore h2 { margin: 0 0 8px; font-size: 18px; }
+.formula-explore p { font-size: 14px; margin: 0; line-height: 1.6; }
+.formula-review .parameter-controls { grid-template-columns: 1fr; margin-top: 0; gap: 10px; }
+.formula-review .parameter-control { grid-template-rows: auto auto auto auto; gap: 3px; padding: 8px 12px; }
+.formula-review .parameter-control label { min-height: 0; margin: 0; font-size: 14px; }
+.formula-review .parameter-control:has(output:not(:empty)) input,
+.formula-review .parameter-control:has(output:not(:empty)) output { top: 0; }
+.formula-review .parameter-control input { margin: 16px 0 1px; }
+.parameter-description { margin: 0; font-size: 12px; line-height: 1.45; }
+.formula-complete .formula { padding: 20px 12px; gap: 6px; }
+.formula-complete .formula>div { font-size: clamp(20px, 2vw, 30px); gap: 5px; }
+.formula-complete .formula-term { font-size: inherit; min-width: 0; }
+.formula-complete .formula-calculation { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-items: center; gap: 16px 8px; font-size: clamp(16px, 1.45vw, 22px); }
+.formula-complete .formula-calculation>.formula-expression { justify-content: flex-start; flex-wrap: wrap; font-size: inherit; gap: 5px; }
+.formula-calculation .formula-term { padding: 3px 0; white-space: nowrap; }
+.formula-calculation .formula-result { margin-left: auto; }
+.formula-calculation .formula-values { grid-column: 3; }
+.formula-calculation .formula-equals { text-align: center; }
 .treadmill-scene>.guidance-heading { padding: 12px 16px 0; }
 .scene-guidance:has(>.help-anchor:empty) { display: none; }
 .parameter-control:has(.help-anchor.preparing), .treadmill-control:has(.help-anchor.preparing), .answer-card:has(.help-anchor.preparing), .guidance-heading:has(>.help-anchor.preparing) { outline: 2px solid #a765b7; outline-offset: 4px; border-radius: 7px; }

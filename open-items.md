@@ -13,10 +13,6 @@ Updated 3 December 2026. This is the single place for outstanding work and obser
 Add rough notes here whenever you try the application. Screenshots, exact wording and steps are useful when available; unfinished thoughts are welcome. Give each note a stable ID so it can be referenced in a request.
 
 ### Notes to implement
-- FORMULA-05: after completing the formula discovery, the task box should disappear, the parameter controls should move to the right of the simulation (where the task box was), and the correct descriptions should be displayed with each parameter control. The written-out formula under the simulation should now display the actual values instead of the units.     
-The participant should be asked to play with them again and make sure they understand them.  A “finish learning experience” button confirms they are ready for the posttest.
-
-
 ### Instructions for an implementing agent
 
 When asked to implement notes, read this file, the [activity specification](./activity-specification.md), and the relevant [integration notes](./integration-notes.md). Implement the requested IDs; if the request says all ready notes, take those marked ready. Clarify material ambiguity, preserve unrelated behavior, and validate the affected flow in both support conditions. Record a short result and validation under each completed note, then move it below. Do not implement unrelated work-queue items without a request.
@@ -24,6 +20,13 @@ When asked to implement notes, read this file, the [activity specification](./ac
 Example request: "Implement UX-01 and UX-03 from open-items.md" or "Implement all ready improvement notes from open-items.md."
 
 ### Completed improvement notes
+
+- FORMULA-05: after completing the formula discovery, the task box should disappear, the parameter controls should move to the right of the simulation (where the task box was), and the correct descriptions should be displayed with each parameter control. The written-out formula under the simulation should now display the actual values instead of the units.
+The participant should be asked to play with them again and make sure they understand them.  A “finish learning experience” button confirms they are ready for the posttest.
+  - Implemented: after all four parameters are discovered or revealed, replaced the task box with sliders and correct descriptions; the formula below the scene uses live numbers and retains velocity squared and the calculated force. Added an invitation to explore again and Finish learning experience to open the post-test.
+  - Validation: production build, all 32 existing tests and editor diagnostics passed. Targeted browser checks in both conditions covered completion by Check or Reveal, controls moving right, four descriptions, all slider values and force updates, reload retention and post-test navigation. At the enlarged 1530 x 796 viewport, the finish button fits without scrolling and there is no horizontal overflow. Checks used seeded partial discovery states and development providers; no live AI calls.
+
+  - Follow-up: moved Explore again below the formula, restored the symbolic expression above a second numerical line with aligned equals signs and the live force at its right end, removed the standalone spin disclaimer from the completed view, and added 19 px between parameter names and sliders. Validation: production build and editor diagnostics passed; targeted browser checks in both conditions confirmed layout, live force updates and reload, with post-test navigation rechecked in proactive. Finish remains visible at 1530 x 796. No new tests or live AI calls.
 
 - FORMULA-01: Get rid of the second "Formula exploration" title
   - Implemented: Removed the duplicate Formula exploration heading above the scene. Validation: absent in browser checks in both support conditions.

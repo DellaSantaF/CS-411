@@ -19,7 +19,7 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 | Reveal | A faded replay starts from the drop position, merges into the paused ball, then continues to the apex. |
 | Exploration | Direction/speed controls appear after the first reveal. Run again uses the selected settings. Explain the deflection; acceptance or an explicit timed reveal enables Continue. |
 | Introduction | Illustrated spin -> pressure difference -> deflecting force, with a backspin tennis example. Continue opens formula discovery. |
-| Formula discovery | Explore all four sliders in any order; describe and Check each independently. All four must be Discovered or Revealed to enable Continue. |
+| Formula discovery | Explore all four sliders in any order; describe and Check each independently. Once all four are Discovered or Revealed, explore again with descriptions beside the controls, then select Finish learning experience to open the post-test. |
 
 ## Participant access
 
@@ -57,7 +57,8 @@ Use the exact magnitude formula: F_M = 0.5 * rho * C_L * A * v^2. Do not apply t
 | 4: A, cross-sectional area | 0.01–0.05 m²; 0.03 | Sphere size | Area, size, radius or diameter; not total surface area |
 
 - Sphere centered; counterclockwise rotation, leftward relative airflow and upward force from the centre. The introduction uses the same convention.
-- Four controls below the scene, prominent colour-matched formula below them, separate response column. All controls remain available.
+- During discovery, four controls below the scene, prominent colour-matched formula below them, separate response column. All controls remain available.
+- Once all four parameters are Discovered or Revealed, the response box disappears and the controls move to its place beside the simulation, each with its correct physical description. The formula directly beneath the simulation shows the symbolic expression above a second line with live numerical values, vertically aligned equals signs, velocity squared and the force result at the right end. Explore again appears below the formula; controls start at the top of the right column with extra space between names and sliders. Omit the separate spin disclaimer in this completed view. Invite learners to experiment again and confirm understanding with Finish learning experience; only that action opens the post-test. Reload preserves this view through the saved answer statuses.
 - Initially use Parameter 1–4 labels; hide formal names, units and corresponding formula terms. The constant 1/2 stays visible; velocity discovery reveals v².
 - A required modal introduces the scene as a spinning ball moving through air before manipulation. The view follows the ball; the formula timer starts after dismissal.
 - Ctrl+Enter (and Cmd+Enter) checks the focused response. Borderline answers receive a short clarification question; bare speed requires specifying what is moving.
