@@ -76,10 +76,6 @@ input:not([type=range]), select { font: inherit; color: #263c50; padding: 9px 11
 .formula-term { color: var(--parameter); padding: 3px 5px; min-width: 30px; font-size: 19px; text-align: center; }
 .formula-term.masked { background: #edf1f4; border-radius: 5px; }
 .mapping-note { color: #627788; font-size: 12px; margin-top: 12px; }
-.pressure-legend { align-items: center; }
-.pressure-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 10px; }
-.pressure-legend i:first-child { margin-left: 0; }
-.pressure-low { background: #8eb8d4; }.pressure-high { background: #ddb080; }
 .formula-footer { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 23px; }
 .formula-footer p { margin: 0; font-size: 13px; }
 .fallback-note { font-size: 12px; color: #796640; }
@@ -181,6 +177,17 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 .parameter-control .help-anchor.reactive.preparing { left: 8px; right: 8px; justify-content: flex-end; }
 .parameter-control .help-anchor.reactive.preparing .guidance-status { white-space: normal; font-size: 11px; }
 .parameter-control:has(.help-anchor.reactive.preparing) { padding-top: 58px; }
+.parameter-control, .parameter-control:has(.help), .parameter-control:has(.help-anchor.reactive.preparing) { display: grid; grid-template-rows: minmax(76px, 1fr) auto 28px; gap: 6px; padding-top: 15px; }
+.parameter-heading { align-content: start; }
+.parameter-control:has(.help) .parameter-heading { padding-top: 28px; }
+.parameter-control:has(.help-anchor.reactive.preparing) .parameter-heading { padding-top: 43px; }
+.parameter-control output { font-size: 18px; font-weight: 600; text-align: center; color: var(--parameter); min-height: 28px; white-space: nowrap; }
+.parameter-control:has(output:not(:empty)) input,
+.parameter-control:has(output:not(:empty)) output { position: relative; top: -12px; }
+.parameter-notation { white-space: nowrap; }
+.parameter-notation sub { font-size: .65em; }
+.formula-result { white-space: nowrap; color: #28625b; }
+.formula-simulation .scene svg { border-radius: 9px; }
 .treadmill-scene>.guidance-heading { padding: 12px 16px 0; }
 .scene-guidance:has(>.help-anchor:empty) { display: none; }
 .parameter-control:has(.help-anchor.preparing), .treadmill-control:has(.help-anchor.preparing), .answer-card:has(.help-anchor.preparing), .guidance-heading:has(>.help-anchor.preparing) { outline: 2px solid #a765b7; outline-offset: 4px; border-radius: 7px; }

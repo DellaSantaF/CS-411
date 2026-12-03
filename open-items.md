@@ -13,6 +13,9 @@ Updated 3 December 2026. This is the single place for outstanding work and obser
 Add rough notes here whenever you try the application. Screenshots, exact wording and steps are useful when available; unfinished thoughts are welcome. Give each note a stable ID so it can be referenced in a request.
 
 ### Notes to implement
+- FORMULA-05: after completing the formula discovery, the task box should disappear, the parameter controls should move to the right of the simulation (where the task box was), and the correct descriptions should be displayed with each parameter control. The written-out formula under the simulation should now display the actual values instead of the units.     
+The participant should be asked to play with them again and make sure they understand them.  A “finish learning experience” button confirms they are ready for the posttest.
+
 
 ### Instructions for an implementing agent
 
@@ -21,6 +24,22 @@ When asked to implement notes, read this file, the [activity specification](./ac
 Example request: "Implement UX-01 and UX-03 from open-items.md" or "Implement all ready improvement notes from open-items.md."
 
 ### Completed improvement notes
+
+- FORMULA-01: Get rid of the second "Formula exploration" title
+  - Implemented: Removed the duplicate Formula exploration heading above the scene. Validation: absent in browser checks in both support conditions.
+
+- FORMULA-02: Remove the "Explore the sliders" sentence from the "About this simulation" popup.
+  - Implemented: Removed the Explore the sliders sentence while retaining the moving-through-air explanation. Validation: checked the introduction modal in both support conditions.
+
+- FORMULA-03: When a parameter is discovered, display the physical unit (C_L, rho, etc.) next to the value beneath the slider (to have for example C_L = 0.20), increase the font size, and center that horizontally in each box. Also display the unit next to the title of the discovered/revealed parameter in the task box (should say "Lift coefficient C_L"). Once discovered, in the reactive condition, remove the help button in the paramter box, but keep it the same size, so that the parameter name is at the top, then the slider, and then the more prominently displayed unit with the current value.
+  - Implemented: Discovered/revealed sliders show larger, centered symbol = value readouts with measurement units; completed task headings include the symbol. Resolved sliders lose their reactive Help button while keeping box dimensions and controls available. Validation: seeded discovered and revealed states in both conditions; box heights stayed unchanged after discovery, unresolved reactive Help remained, and proactive controls had no Help buttons.
+
+  - Follow-up: moved the slider and symbol/value readout 12 px higher in discovered/revealed boxes for more balanced spacing, preserving box dimensions. No tests run, as requested.
+
+- FORMULA-04: Get rid of the box with the legend of the high and low pressure zones and the current force. Expand the written out formula underneath instead with the live calculated Magnus force (by adding "= 0.368 N" to the right side).
+  - Implemented: Removed the pressure/force legend box and appended the live force in newtons to the formula. Validation: browser slider change updated the result from 0.346 N to 0.576 N in both conditions; the legend was absent.
+
+Validation for FORMULA-01 through FORMULA-04: production build, all 32 existing tests and editor diagnostics passed. Targeted browser checks used local demo sessions and seeded completion states; no AI calls were needed.
 
 - **AI-02: Delay proactive guidance while typing and block input until dismissal.**
   - Implemented: proactive preparation waits for at least two seconds without typing and for text composition/checking to finish. All activity input is blocked during preparation and the guidance popup; wait/error releases it, and dismissal restores focus.
