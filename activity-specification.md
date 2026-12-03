@@ -6,7 +6,7 @@ Read [integration notes](./integration-notes.md) for implementation and verifica
 
 ## Flow
 
-Participant key -> six-question pre-test -> treadmill -> illustrated introduction -> formula discovery -> the same six-question post-test -> completion.
+Participant key -> six-question pre-test -> treadmill -> illustrated introduction -> formula discovery -> the same six-question post-test -> UEQ-S instructions and questionnaire -> completion.
 
 Navigation is learner-controlled. Acceptance never advances the activity automatically. Exactly two simulations are in scope.
 
@@ -31,10 +31,11 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 ## Assessments
 
 - The same six questions are presented before the treadmill and after formula discovery. They have no AI support, correctness feedback, or scoring feedback; participants work from their current understanding.
-- The pre-test must be submitted before entering the treadmill. The post-test is submitted after formula discovery, followed by a completion message.
+- The pre-test must be submitted before entering the treadmill. The post-test is submitted after formula discovery, followed by the two-page UEQ-S questionnaire and its completion message.
 - Current task, completed responses, text drafts, and the vector drawing are retained in the current tab's session storage. Only a completed assessment is sent to the server.
 - Each answer is recorded as an `assessment_answer` event, with stage `pretest` or `posttest`, target `task_1` through `task_6`, and the response in `text`. An `assessment_submitted` event marks the end of each set. Participant key, session ID, and condition are assigned by the authenticated activity session; both assessments appear in that session's event export.
 - Assessment submission uses the activity API, not the standalone Netlify form. A failed submission does not advance the activity; identical retries are idempotent.
+- The UEQ-S requires one response per item. Its page and selections persist in the current tab; submission records eight `evaluation_answer` events with targets `item_1` through `item_8` and values 1–7 from left to right, followed by `evaluation_submitted`. Identical submissions are idempotent. The existing researcher completion flag continues to mean post-test submission.
 
 ## Treadmill
 

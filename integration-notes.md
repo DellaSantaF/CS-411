@@ -47,6 +47,8 @@ A terminal OPENAI_API_KEY can override the saved local key; clearing that proces
 
 ## Verification evidence
 
+EVAL-01 adds [the questionnaire](./src/components/Evaluation.tsx) after the post-test. Answers are recorded in the authenticated session event export; the post-test completion flag retains its existing meaning. The artifact itself did not persist answers. Targeted browser checks used developer navigation in both conditions; API tests cover validation, idempotency and saved ratings.
+
 | Evidence | Recorded result and limit |
 | --- | --- |
 | Automated checks | Last recorded run: 20 tests and production build passed (24 November iterations). Covers physics ranges/formula, contracts, routing, privacy, errors, request settings, caching, limits and key generation. |

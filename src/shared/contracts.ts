@@ -4,7 +4,7 @@ export const fields = ['prediction', 'explanation', 'cl', 'rho', 'v', 'area'] as
 export type FieldId = typeof fields[number];
 export type ParameterId = 'cl' | 'rho' | 'v' | 'area';
 export type AnswerStatus = 'editable' | 'checking' | 'accepted' | 'revealed';
-export type Stage = 'pretest' | 'treadmill' | 'introduction' | 'formula' | 'posttest';
+export type Stage = 'pretest' | 'treadmill' | 'introduction' | 'formula' | 'posttest' | 'evaluation';
 export type AssessmentPhase = Extract<Stage, 'pretest' | 'posttest'>;
 export interface VectorCoordinates { startX: number; startY: number; endX: number; endY: number }
 export interface AssessmentProgress {

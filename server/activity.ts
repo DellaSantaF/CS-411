@@ -15,7 +15,7 @@ import { protectGuidance } from './ai/guidance.ts';
 import { providersFromEnvironment } from './ai/providers.ts';
 import type { Providers } from './ai/providers.ts';
 
-type Session = { info: SessionInfo; settings: DeveloperSettings; checks: CheckedAnswer[]; guidance: { target: string; message: string }[]; assessments?: Partial<Record<AssessmentPhase, string>>; calls: number; pending: number; authKey: string; startedAt: string; stage: Stage; callLimit: number; limitReached: boolean; limitReachedAt: string; ended: boolean; technicalError: string; lastProactive: number };
+type Session = { info: SessionInfo; settings: DeveloperSettings; checks: CheckedAnswer[]; guidance: { target: string; message: string }[]; assessments?: Partial<Record<AssessmentPhase, string>>; evaluation?: string; calls: number; pending: number; authKey: string; startedAt: string; stage: Stage; callLimit: number; limitReached: boolean; limitReachedAt: string; ended: boolean; technicalError: string; lastProactive: number };
 class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
 const defaults = (): DeveloperSettings => ({ skipSeconds: 240, thinkingTime: 'balanced', evaluator: 'auto', tutor: 'auto' });
 
@@ -207,9 +207,23 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
           session.assessments[phase] = digest;
           return await reply(200, { saved: true, phase });
         }
+        if (url.pathname === '/api/evaluation' && request.method === 'POST') {
+          const data = await body(request);
+          if (!Array.isArray(data.answers) || data.answers.length !== 8 || !data.answers.every(n => Number.isInteger(n) && n >= 1 && n <= 7)) throw new HttpError(400, 'Submit all eight questionnaire answers.');
+          const digest = createHash('sha256').update(JSON.stringify(data.answers)).digest('hex');
+          if (session.evaluation) {
+            if (session.evaluation !== digest) throw new HttpError(409, 'This questionnaire has already been submitted.');
+            return await reply(200, { saved: true });
+          }
+          if (!session.assessments?.posttest || session.stage !== 'evaluation') throw new HttpError(409, 'Complete the post-test before the questionnaire.');
+          for (const [index, answer] of data.answers.entries()) await event(session, 'evaluation_answer', { target: `item_${index + 1}`, text: String(answer) });
+          await event(session, 'evaluation_submitted', { target: 'ueq_s', result: '8' });
+          session.evaluation = digest;
+          return await reply(200, { saved: true });
+        }
         if (url.pathname === '/api/record' && request.method === 'POST') {
           const data = await body(request);
-          if (!['pretest', 'treadmill', 'introduction', 'formula', 'posttest'].includes(String(data.stage))) throw new HttpError(400, 'Invalid stage.');
+          if (!['pretest', 'treadmill', 'introduction', 'formula', 'posttest', 'evaluation'].includes(String(data.stage))) throw new HttpError(400, 'Invalid stage.');
           session.stage = data.stage as Stage;
           await event(session, 'stage_entered');
           return await reply(200, { saved: true });

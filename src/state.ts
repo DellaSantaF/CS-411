@@ -7,6 +7,7 @@ export interface ActivityState {
   sessionId: string; stage: Stage; phase: TreadmillPhase;
   answers: Record<FieldId, Answer>; parameters: Record<ParameterId, number>;
   assessments: Record<AssessmentPhase, AssessmentProgress>;
+  evaluation: { page: 'instructions' | 'questions' | 'done'; answers: (number | null)[] };
   belt: { beltSpeed: number; direction: number }; lastRun: { beltSpeed: number; direction: number };
   previousRun: { beltSpeed: number; direction: number } | null;
   timers: { prediction: number; explanation: number; formula: number };
@@ -45,6 +46,7 @@ export function initialState(session: SessionInfo): ActivityState {
   return { sessionId: session.sessionId, stage: 'pretest', phase: 'setup',
     answers: Object.fromEntries(fields.map(id => [id, { text: '', status: 'editable', feedback: '', revision: 0, checks: 0 }])) as Record<FieldId, Answer>,
     assessments: restoreAssessments(null),
+    evaluation: { page: 'instructions', answers: Array(8).fill(null) },
     parameters: initialParameters(), belt: { beltSpeed: 8, direction: 1 }, lastRun: { beltSpeed: 8, direction: 1 }, previousRun: null,
     timers: { prediction: 0, explanation: 0, formula: 0 }, progressAt: { prediction: 0, explanation: 0, formula: 0 }, formulaIntroduced: false, exploredControls: [], interactions: [], bubble: null };
 }
@@ -52,8 +54,9 @@ export function restoredState(session: SessionInfo): ActivityState {
   const fresh = initialState(session);
   try {
     const value = JSON.parse(sessionStorage.getItem(activityStorage) ?? 'null') as ActivityState | null;
-    if (!value || value.sessionId !== session.sessionId || !['pretest', 'treadmill', 'introduction', 'formula', 'posttest'].includes(value.stage)) return fresh;
+    if (!value || value.sessionId !== session.sessionId || !['pretest', 'treadmill', 'introduction', 'formula', 'posttest', 'evaluation'].includes(value.stage)) return fresh;
     value.assessments = restoreAssessments(value.assessments);
+    if (!value.evaluation || !['instructions', 'questions', 'done'].includes(value.evaluation.page) || !Array.isArray(value.evaluation.answers) || value.evaluation.answers.length !== 8 || !value.evaluation.answers.every(n => n === null || Number.isInteger(n) && n >= 1 && n <= 7)) value.evaluation = fresh.evaluation;
     for (const field of fields) {
       const answer = value.answers[field];
       if (!answer || typeof answer.text !== 'string') return fresh;

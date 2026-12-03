@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { api, ApiError } from './api.ts';
 import { fields, targetField } from './shared/contracts.ts';
 import type { Answer, AssessmentPhase, AssessmentProgress, EvaluationReply, FieldId, HelpTarget, LearnerContext, SessionInfo, Stage, TutorMessage } from './shared/contracts.ts';
+import { Evaluation } from './components/Evaluation.tsx';
 import { activityStorage, addInteraction, explanationExample, initialState, resolved, restoredState, taskKey, taskRevealSeconds, tokenStorage } from './state.ts';
 import type { ActivityState } from './state.ts';
 import { parameters, parameterOrder, normalized, magnusForce } from './physics/formula.ts';
@@ -194,7 +195,7 @@ export function App() {
       const updated = { ...current, assessments: { ...current.assessments, [phase]: progress } };
       return phase === 'pretest'
         ? { ...addInteraction(updated, 'stage', 'treadmill', 'entered'), stage: 'treadmill', bubble: null }
-        : updated;
+        : { ...addInteraction(updated, 'stage', 'evaluation', 'entered'), stage: 'evaluation', bubble: null };
     });
     setTutorError(null);
   }
@@ -218,8 +219,8 @@ export function App() {
       onText={text => { const value = latest.current!.answers[id]; updateAnswer(id, { text, revision: value.revision + 1, feedback: '' }); }}
       onCheck={() => void check(id)} onReveal={() => reveal(id)} />;
   }
-  const stageLabel = !state ? 'Participant entry' : ({ pretest: 'Pre-test', treadmill: 'Treadmill', introduction: 'Introduction', formula: 'Formula exploration', posttest: 'Post-test' })[state.stage];
-  const stages: Stage[] = ['pretest', 'treadmill', 'introduction', 'formula', 'posttest'];
+  const stageLabel = !state ? 'Participant entry' : ({ pretest: 'Pre-test', treadmill: 'Treadmill', introduction: 'Introduction', formula: 'Formula exploration', posttest: 'Post-test', evaluation: 'Questionnaire' })[state.stage];
+  const stages: Stage[] = ['pretest', 'treadmill', 'introduction', 'formula', 'posttest', 'evaluation'];
   const count = state ? parameterOrder.filter(id => resolved(state.answers[id])).length : 0;
   const formulaComplete = count === 4;
   const densityTerm = state && resolved(state.answers.rho) ? 'ρ' : '?';
@@ -275,6 +276,7 @@ export function App() {
         {state.stage === 'posttest' && <Assessment phase="posttest" progress={state.assessments.posttest}
           onProgressChange={progress => updateAssessment('posttest', progress)}
           onComplete={answers => completeAssessment('posttest', answers)} />}
+        {state.stage === 'evaluation' && <Evaluation progress={state.evaluation} onChange={evaluation => setState(value => value ? { ...value, evaluation } : value)} onSubmit={async answers => { await api('evaluation', { answers }); setState(value => value ? { ...value, evaluation: { ...value.evaluation, page: 'done' } } : value); window.scrollTo(0, 0); }} />}
       </>}
     </main>
   </>;

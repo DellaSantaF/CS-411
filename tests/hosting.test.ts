@@ -115,8 +115,19 @@ test('pre- and post-test answers are saved as distinct events within the authent
   assert.equal((await call('session', '', { key: '00427' })).status, 409);
   assert.equal((await call('session', session.token)).status, 200, 'completed participation remains readable on reload');
 
+  const ratings = [1, 2, 3, 4, 5, 6, 7, 1];
+  assert.equal((await call('record', session.token, { stage: 'evaluation' })).status, 200);
+  assert.equal((await call('evaluation', session.token, { answers: ratings.slice(1) })).status, 400);
+  assert.equal((await call('evaluation', session.token, { answers: ratings })).status, 200);
+  assert.equal((await call('evaluation', session.token, { answers: ratings })).status, 200);
+  assert.equal((await call('evaluation', session.token, { answers: ratings.map(() => 7) })).status, 409);
+
   const records = await storage.list<any>('events', `${session.session.sessionId}/`);
   const answerRecords = records.filter(record => record.event_type === 'assessment_answer');
+  const ratingsRecords = records.filter(record => record.event_type === 'evaluation_answer');
+  assert.equal(ratingsRecords.length, 8);
+  assert.equal(ratingsRecords.find(record => record.target === 'item_7').text, '7');
+  assert.ok(ratingsRecords.every(record => record.stage === 'evaluation' && record.condition === 'reactive'));
   assert.equal(answerRecords.length, 12);
   assert.deepEqual(new Set(answerRecords.map(record => record.stage)), new Set(['pretest', 'posttest']));
   assert.equal(answerRecords.find(record => record.stage === 'pretest' && record.target === 'task_1').text, pretestAnswers[0]);
