@@ -4,7 +4,7 @@ Updated 3 December 2026. This is the single place for outstanding work and obser
 
 ## Work queue
 
-- [ ] **AI-01: Visual overview of model integration.** Create a high-level visual explanation that a newcomer can understand without prior project knowledge. Show the learner/browser, backend, evaluator and tutor roles, reactive versus proactive triggers, physics/context inputs, returned results, storage and which decisions belong to the application. Explain the current implementation, with links to the relevant code.
+- [x] **AI-01: Visual overview of model integration.** The [AI model overview](./ai-model-overview.md) traces learner actions through the backend and models, with code links and the exact prompts, rubrics and physics excerpts sent to OpenAI.
 - [ ] **DATA-01: Detailed research records.** Assessment answers are now included in session event exports. Remaining: add exploration, discovery/reveal, hint display/dismissal, and timing events; finalize CSV columns before recruitment. Minimum session/AI/error records already exist.
 
 ## Improvement notes from trying the application
