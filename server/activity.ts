@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { controlTargets, fields, helpTargets, targetField } from '../src/shared/contracts.ts';
 import { assessmentMaxPoints, assessmentTotalPoints, isAssessmentPhase } from '../src/shared/assessment-rubric.ts';
 import { parameters as parameterDefinitions } from '../src/physics/formula.ts';
-import type { AssessmentPhase, DeveloperSettings, EvaluationRequest, LearnerContext, SessionInfo, Stage } from '../src/shared/contracts.ts';
+import type { AssessmentPhase, DeveloperSettings, EvaluationRequest, LearnerContext, ResearchEventInput, SessionInfo, Stage } from '../src/shared/contracts.ts';
 import type { CheckedAnswer, GuidanceContext } from './ai/contracts.ts';
 import { protectGuidance } from './ai/guidance.ts';
 import { providersFromEnvironment } from './ai/providers.ts';
@@ -72,6 +72,76 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
     const record: Event = { event_id: randomUUID(), participant_key: session.info.participantKey, session_id: session.info.sessionId,
       condition: session.info.condition, server_time: new Date().toISOString(), event_type, stage: session.stage, ...values };
     await storage.put('events', `${record.session_id}/${record.event_id}`, record);
+  }
+  function validateResearchEvent(data: Record<string, unknown>, session: Session): ResearchEventInput {
+    const allowedKeys = ['event_id', 'event_type', 'target', 'value', 'result', 'duration_ms'];
+    if (Object.keys(data).some(key => !allowedKeys.includes(key))
+      || typeof data.event_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.event_id)
+      || typeof data.event_type !== 'string' || typeof data.target !== 'string'
+      || data.target.length > 50
+      || data.value !== undefined && (typeof data.value !== 'string' || data.value.length > 500)
+      || data.result !== undefined && (typeof data.result !== 'string' || data.result.length > 80)
+      || data.duration_ms !== undefined && (!Number.isInteger(data.duration_ms) || Number(data.duration_ms) < 0 || Number(data.duration_ms) > 43_200_000)) {
+      throw new HttpError(400, 'Invalid research event.');
+    }
+
+    const input = data as unknown as ResearchEventInput;
+    const isParameter = (target: string) => ['cl', 'rho', 'v', 'area'].includes(target);
+    const hasDuration = input.duration_ms !== undefined;
+    const treadmill = session.stage === 'treadmill';
+    const formula = session.stage === 'formula';
+    let valid = false;
+    switch (input.event_type) {
+      case 'prediction_selected':
+        valid = treadmill && input.target === 'prediction' && ['Left', 'Straight', 'Right'].includes(input.value ?? '');
+        break;
+      case 'exploration_change':
+        if (treadmill && input.target === 'treadmill-direction') valid = ['left', 'right'].includes(input.value ?? '');
+        else if (treadmill && input.target === 'treadmill-speed') {
+          const speed = Number(input.value);
+          valid = Number.isFinite(speed) && speed >= 6 && speed <= 10 && Number.isInteger(speed * 2);
+        } else if (formula && input.target.startsWith('slider-')) {
+          const id = input.target.slice(7) as keyof typeof parameterDefinitions;
+          const value = Number(input.value);
+          valid = id in parameterDefinitions && Number.isFinite(value)
+            && value >= parameterDefinitions[id].min && value <= parameterDefinitions[id].max;
+        }
+        break;
+      case 'treadmill_run':
+        if (treadmill && input.target === 'treadmill' && input.value) {
+          try {
+            const settings = JSON.parse(input.value) as { belt_speed?: unknown; direction?: unknown };
+            valid = Number.isFinite(settings.belt_speed) && Number(settings.belt_speed) >= 6 && Number(settings.belt_speed) <= 10
+              && Number.isInteger(Number(settings.belt_speed) * 2) && (settings.direction === -1 || settings.direction === 1);
+          } catch { valid = false; }
+        }
+        break;
+      case 'learning_outcome':
+        valid = treadmill && input.target === 'explanation' && input.result === 'accepted' && hasDuration
+          || formula && isParameter(input.target) && input.result === 'discovered' && hasDuration;
+        break;
+      case 'example_revealed':
+        valid = treadmill && input.target === 'explanation' && input.result === 'timed_example' && hasDuration
+          || formula && isParameter(input.target) && input.result === 'timed_example' && hasDuration;
+        break;
+      case 'guidance_displayed':
+        valid = (treadmill || formula) && helpTargets.includes(input.target as typeof helpTargets[number])
+          && typeof input.value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.value);
+        break;
+      case 'guidance_dismissed':
+        valid = (treadmill || formula) && helpTargets.includes(input.target as typeof helpTargets[number])
+          && typeof input.value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.value)
+          && ['participant_dismissed', 'answer_accepted', 'example_revealed', 'stage_change', 'closed'].includes(input.result ?? '')
+          && hasDuration;
+        break;
+      case 'task_timing':
+        valid = (treadmill && ['prediction', 'explanation'].includes(input.target)
+          || formula && input.target === 'formula')
+          && ['checkpoint', 'completed', 'left'].includes(input.result ?? '') && hasDuration;
+        break;
+    }
+    if (!valid) throw new HttpError(400, 'Research event is not valid for the current stage or target.');
+    return input;
   }
   if (loadLocalMapping) {
     try { await importParticipants(storage, validateParticipants(JSON.parse(await readFile(resolve('participants.local.json'), 'utf8')))); }
@@ -248,6 +318,29 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         if (url.pathname === '/api/session' && request.method === 'GET') {
           return await reply(200, { ...session.info, developerEnabled, skipSeconds: session.settings.skipSeconds, thinkingTime: session.settings.thinkingTime, attemptEnded: session.ended || !!session.pending });
         }
+        if (url.pathname === '/api/event' && request.method === 'POST') {
+          const input = validateResearchEvent(await body(request), session);
+          const key = `${session.info.sessionId}/${input.event_id}`;
+          const record: Event = {
+            event_id: input.event_id, participant_key: session.info.participantKey, session_id: session.info.sessionId,
+            condition: session.info.condition, server_time: new Date().toISOString(), event_type: input.event_type,
+            stage: session.stage, target: input.target, value: input.value, result: input.result, duration_ms: input.duration_ms,
+          };
+          let created: boolean;
+          try { created = await storage.create('events', key, record); }
+          catch { throw new HttpError(503, 'Research event could not be saved.'); }
+          if (!created) {
+            let existing: Event | null;
+            try { existing = await storage.get<Event>('events', key); }
+            catch { throw new HttpError(503, 'Research event could not be verified.'); }
+            if (!existing || existing.event_type !== record.event_type || existing.target !== record.target
+              || existing.value !== record.value || existing.result !== record.result || existing.duration_ms !== record.duration_ms) {
+              return await reply(409, { error: 'This event ID was already used for a different event.' });
+            }
+            return await reply(200, { saved: true, duplicate: true });
+          }
+          return await reply(200, { saved: true, duplicate: false });
+        }
         if (url.pathname === '/api/assessment' && request.method === 'POST') {
           const data = await body(request);
           if (!['pretest', 'posttest'].includes(String(data.phase))) throw new HttpError(400, 'Invalid assessment phase.');
@@ -311,6 +404,10 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         }
         if (url.pathname === '/api/tutor' && request.method === 'POST') {
           const data = await body(request);
+          if (data.guidance_id !== undefined
+            && (typeof data.guidance_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.guidance_id))) {
+            throw new HttpError(400, 'Invalid guidance ID.');
+          }
           const requested = data.requested === true;
           if (requested && session.info.condition !== 'reactive') throw new HttpError(403, 'Learner-requested guidance is unavailable in this condition.');
           if (!requested && session.info.condition !== 'proactive') throw new HttpError(403, 'Automatic guidance is unavailable in this condition.');
@@ -324,7 +421,9 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
           const untouched = requested && snapshot.target.startsWith('slider-') && !snapshot.exploredControls?.includes(snapshot.target);
           const result = untouched ? { decision: 'help' as const, target: snapshot.target, message: 'Try moving this slider first and observe what changes in the scene. What do you notice at two different settings?' } : protectGuidance(await invoke(session, () => providers.tutor(() => session.settings).assess(snapshot, requested)), snapshot);
           if (result.decision === 'help') { session.guidance.push({ target: result.target, message: result.message }); session.guidance = session.guidance.slice(-4); }
-          await event(session, `tutor_${result.decision}`, { target: result.target, text: result.message, details: untouched ? 'local_untouched_control' : providers.mode });
+          const guidanceDetails = [untouched ? 'local_untouched_control' : providers.mode,
+            result.decision === 'help' && typeof data.guidance_id === 'string' ? `guidance_id=${data.guidance_id}` : ''].filter(Boolean).join('; ');
+          await event(session, `tutor_${result.decision}`, { target: result.target, text: result.message, details: guidanceDetails });
           return await reply(200, result);
         }
         if (url.pathname === '/api/developer') {

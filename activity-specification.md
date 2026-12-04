@@ -40,6 +40,14 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 - Assessment submission uses the activity API, not the standalone Netlify form. A failed submission does not advance the activity; identical retries are idempotent.
 - The UEQ-S requires one response per item. Its page and selections persist in the current tab; submission records eight `evaluation_answer` events with targets `item_1` through `item_8` and values 1–7 from left to right, followed by `evaluation_submitted`. Identical submissions are idempotent. The existing researcher completion flag continues to mean post-test submission.
 
+## Research event collection
+
+- In addition to assessments and existing session/AI/error events, the activity records prediction choices, debounced exploration-control changes, treadmill runs and settings, accepted/discovered outcomes, timed example reveals, guidance display/dismissal, and active task timing.
+- `learning_outcome` and `example_revealed` include task-level active elapsed time in milliseconds. `task_timing` records 30-second checkpoints and task exits/completions (`checkpoint`, `left`, or `completed`); task targets distinguish treadmill prediction, treadmill explanation, and formula discovery.
+- Guidance display and dismissal events share a UUID in `value`; dismissal records the close reason and time shown. The existing `tutor_help` record includes that UUID for correlation. Treadmill run settings are JSON in `value`.
+- The authenticated server supplies participant key, session ID, condition, timestamp, and current stage, and validates each event's target/value against that stage. Client event IDs make identical retries idempotent; a conflicting reuse is rejected. Event-persistence failures display a service warning without stopping the participant attempt.
+- The private per-session event CSV uses the stable columns `event_id, participant_key, session_id, condition, server_time, event_type, stage, target, text, value, result, duration_ms, details`. `value` carries selected settings/values or guidance IDs; `result` carries outcome/close reason; `duration_ms` carries elapsed time where relevant. CSV quoting and formula neutralization apply to all fields.
+
 ## Treadmill
 
 - Desktop usability is the layout priority; mobile optimization is not a current requirement. The compact treadmill card contains the cropped scene and controls directly below it, with Run again at the top right after exploration unlocks. Controls have no visible section title and use Treadmill direction/speed labels. The treadmill arrow previews selected direction and speed immediately while motion remains paused; ball motion uses the settings on the next run. Background guide lines, the previous-path label and the visible state/disclaimer footer are omitted; state changes remain available to screen readers.

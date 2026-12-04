@@ -21,6 +21,14 @@ This document owns the implementation map, AI integration details and recorded v
 
 The same six-question assessment is mounted at the existing `pretest` and `posttest` stages. Completed answers are submitted through the authenticated `/api/assessment` route and recorded as `assessment_answer` events (`stage=pretest|posttest`, `target=task_1..task_6`) plus an `assessment_submitted` marker. Event records use the active session's participant key, session ID and condition, and are included in the existing private `events.csv` export. Assessment drafts and progress are retained in same-tab session storage; partial drafts are not sent to the server.
 
+## DATA-01 detailed research records
+
+The authenticated `/api/event` route validates interaction events against the participant's current server-side stage, assigns identity and timestamp, and stores them under client-generated UUIDs. Exact retries are idempotent; reuse of an ID with different content returns a conflict without stopping the participant attempt. Event records now have stable `value` and `duration_ms` fields in addition to the prior schema. The CSV header is `event_id,participant_key,session_id,condition,server_time,event_type,stage,target,text,value,result,duration_ms,details`; the admin page's empty-export header matches it.
+
+The client logs prediction selection, 400-ms-debounced control changes (flushed before runs/checks/transitions), treadmill run settings, accepted/discovered outcomes, timed example reveals, guidance display/dismissal, and active elapsed-time checkpoints and task exits. Guidance events share a UUID with the related `tutor_help` record. Telemetry requests run through the existing queue as noncritical calls; event-persistence failures surface a service warning without stopping the participant attempt.
+
+Validation covers authorization, stage/target/value/range checks, idempotency and conflicting IDs, tutor-to-guidance correlation, outcome/reveal/timing payloads, and CSV layout. No live AI calls are needed for these tests.
+
 AI_MODE=live activates the official SDK adapters; missing credentials fail startup. Without an explicit mode, development substitutes are used. Live mode never mixes in forced simulated outcomes; developer timing controls remain usable. The learner interface has no provider-mode banner; provider details remain on the developer page.
 
 Evaluator replies expose acceptance, short learner-facing clarification feedback, revision and mode; private diagnostics remain separate. Diagnostics and checked-answer history stay server-side and enter relevant tutor context. Guidance returns help/wait, target and message; it does not control progression. Treadmill context distinguishes selected settings from the observed run.

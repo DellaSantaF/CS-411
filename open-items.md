@@ -5,7 +5,7 @@ Updated 3 December 2026. This is the single place for outstanding work and obser
 ## Work queue
 
 - [x] **AI-01: Visual overview of model integration.** The [AI model overview](./ai-model-overview.md) traces learner actions through the backend and models, with code links and the exact prompts, rubrics and physics excerpts sent to OpenAI.
-- [ ] **DATA-01: Detailed research records.** Assessment answers are now included in session event exports. Remaining: add exploration, discovery/reveal, hint display/dismissal, and timing events; finalize CSV columns before recruitment. Minimum session/AI/error records already exist.
+- [x] **DATA-01: Detailed research records.** Added authenticated, stage-validated exploration, prediction/run, learning outcome/reveal, guidance display/dismissal, and active-time events. Finalized the event CSV schema with `value` and `duration_ms`; event UUIDs make retries idempotent and tutor-help records correlate to displayed hints. Validation: all 34 tests, production build, and packaged Netlify check passed; API tests cover event validation, deduplication, correlation, CSV export, and nonfatal storage failure. Browser end-to-end event capture was not manually exercised.
 
 ## Improvement notes from trying the application
 

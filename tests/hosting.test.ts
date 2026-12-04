@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { BlobsServer } from '@netlify/blobs/server';
@@ -156,11 +157,96 @@ test('pre- and post-test answers are saved as distinct events within the authent
   assert.ok(exported.includes('"pretest","task_1"'));
   assert.ok(exported.includes('"posttest","task_6"'));
   assert.ok(exported.includes('assessment_score'));
-  assert.ok(exported.includes('"pretest","task_1","","1/2"'));
-  assert.ok(exported.includes('"posttest","task_6","","2/3"'));
+  assert.ok(exported.includes('"pretest","task_1","","","1/2"'));
+  assert.ok(exported.includes('"posttest","task_6","","","2/3"'));
   assert.ok(exported.includes('assessment_scored'));
   assert.ok(exported.includes(session.session.participantKey));
   assert.ok(exported.includes(session.session.sessionId));
+});
+
+test('interaction events are authenticated, validated, idempotent and exported with stable value and timing columns', async () => {
+  const storage = memoryStorage();
+  const providers: Providers = {
+    ...mock(),
+    tutor: () => ({ async assess(context) { return { decision: 'help', target: context.target, message: 'Compare two settings.' }; } }),
+  };
+  const call = await fixture(storage, providers);
+  await call('admin/import', secret, { participants: mapping });
+  const session = await (await call('session', '', { key: '00427' })).json();
+  await call('record', session.token, { stage: 'treadmill' });
+
+  const guidanceId = randomUUID();
+  const guidanceContext = {
+    ...snapshot, stage: 'treadmill', phase: 'exploration', target: 'treadmill-direction',
+    parameters: { cl: 0.3, rho: 1.2, v: 8, area: 0.03 },
+    treadmill: { controls: { beltSpeed: 8, direction: 1 }, observedRun: { beltSpeed: 8, direction: 1 } },
+  };
+  assert.equal((await call('tutor', session.token, { requested: true, guidance_id: guidanceId, context: guidanceContext })).status, 200);
+  const prediction = { event_id: randomUUID(), event_type: 'prediction_selected', target: 'prediction', value: 'Right' };
+  assert.equal((await call('event', '', prediction)).status, 401);
+  assert.deepEqual(await (await call('event', session.token, prediction)).json(), { saved: true, duplicate: false });
+  assert.deepEqual(await (await call('event', session.token, prediction)).json(), { saved: true, duplicate: true });
+  assert.equal((await call('event', session.token, { ...prediction, value: 'Left' })).status, 409, 'an event ID cannot be reused for a different action');
+  assert.equal((await call('event', session.token, { ...prediction, event_id: randomUUID(), value: 'Maybe' })).status, 400);
+  assert.equal((await call('event', session.token, {
+    event_id: randomUUID(), event_type: 'exploration_change', target: 'treadmill-speed', value: '6.3',
+  })).status, 400);
+
+  const run = { event_id: randomUUID(), event_type: 'treadmill_run', target: 'treadmill', value: JSON.stringify({ belt_speed: 8, direction: 1 }) };
+  assert.deepEqual(await (await call('event', session.token, run)).json(), { saved: true, duplicate: false });
+  const shown = { event_id: randomUUID(), event_type: 'guidance_displayed', target: 'treadmill-speed', value: guidanceId };
+  assert.deepEqual(await (await call('event', session.token, shown)).json(), { saved: true, duplicate: false });
+  const dismissed = { event_id: randomUUID(), event_type: 'guidance_dismissed', target: 'treadmill-speed', value: guidanceId, result: 'participant_dismissed', duration_ms: 1_200 };
+  assert.deepEqual(await (await call('event', session.token, dismissed)).json(), { saved: true, duplicate: false });
+  await call('record', session.token, { stage: 'formula' });
+  const discovered = { event_id: randomUUID(), event_type: 'learning_outcome', target: 'cl', result: 'discovered', duration_ms: 42_500 };
+  assert.deepEqual(await (await call('event', session.token, discovered)).json(), { saved: true, duplicate: false });
+  const revealed = { event_id: randomUUID(), event_type: 'example_revealed', target: 'rho', result: 'timed_example', duration_ms: 180_000 };
+  assert.deepEqual(await (await call('event', session.token, revealed)).json(), { saved: true, duplicate: false });
+  const timing = { event_id: randomUUID(), event_type: 'task_timing', target: 'formula', result: 'checkpoint', duration_ms: 30_000 };
+  assert.deepEqual(await (await call('event', session.token, timing)).json(), { saved: true, duplicate: false });
+  assert.equal((await call('event', session.token, {
+    ...discovered, event_id: randomUUID(), duration_ms: -1,
+  })).status, 400);
+
+  const rows = await storage.list<any>('events', `${session.session.sessionId}/`);
+  const interactions = rows.filter(row => ['prediction_selected', 'treadmill_run', 'learning_outcome'].includes(row.event_type));
+  assert.equal(interactions.length, 3);
+  assert.equal(interactions.find(row => row.event_type === 'learning_outcome').duration_ms, 42_500);
+  const guidanceEvents = rows.filter(row => ['guidance_displayed', 'guidance_dismissed'].includes(row.event_type));
+  assert.equal(guidanceEvents.length, 2);
+  assert.ok(guidanceEvents.every(row => row.value === guidanceId));
+  assert.ok(rows.some(row => row.event_type === 'tutor_help' && row.details.includes(`guidance_id=${guidanceId}`)));
+  assert.ok(interactions.every(row => row.participant_key === '00427' && row.session_id === session.session.sessionId));
+  const exported = await (await call(`admin/events.csv?session_id=${session.session.sessionId}`, secret)).text();
+  assert.ok(exported.includes('"text","value","result","duration_ms","details"'));
+  assert.ok(exported.includes('"treadmill_run","treadmill","treadmill","","{""belt_speed"":8,""direction"":1}"'));
+});
+
+test('research event persistence failures are reported without stopping participation', async () => {
+  const backing = memoryStorage();
+  const storage: Storage = {
+    get: (namespace, key) => backing.get(namespace, key),
+    put: (namespace, key, value) => backing.put(namespace, key, value),
+    async create(namespace, key, value) {
+      if (namespace === 'events' && value && typeof value === 'object' && 'event_type' in value
+        && value.event_type === 'prediction_selected') throw new Error('test storage failure');
+      return backing.create(namespace, key, value);
+    },
+    list: (namespace, prefix) => backing.list(namespace, prefix),
+  };
+  const call = await fixture(storage);
+  await call('admin/import', secret, { participants: mapping });
+  const session = await (await call('session', '', { key: '00427' })).json();
+  await call('record', session.token, { stage: 'treadmill' });
+
+  const response = await call('event', session.token, {
+    event_id: randomUUID(), event_type: 'prediction_selected', target: 'prediction', value: 'Right',
+  });
+  assert.equal(response.status, 503);
+  assert.match((await response.json()).message, /Research event could not be saved/);
+  assert.equal((await backing.get<any>('sessions', session.session.sessionId)).ended, false);
+  assert.equal((await call('record', session.token, { stage: 'treadmill' })).status, 200);
 });
 
 test('reservation, last allowance, failed provider and no replay across fresh handlers', async () => {

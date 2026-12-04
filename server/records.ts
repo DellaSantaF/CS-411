@@ -36,10 +36,10 @@ export async function importParticipants(storage: Storage, incoming: Participant
 export type Event = {
   event_id: string; participant_key: string; session_id: string; condition: string;
   server_time: string; event_type: string; stage: string; target?: string; text?: string;
-  result?: string; details?: string;
+  value?: string; result?: string; duration_ms?: number; details?: string;
 };
 export const sessionColumns = ['participant_key', 'session_id', 'condition', 'started_at', 'stage', 'pretest_submitted', 'posttest_submitted', 'completed', 'ai_calls_used', 'ai_call_limit', 'ai_limit_reached', 'ai_limit_reached_at', 'attempt_ended', 'technical_error'];
-export const eventColumns = ['event_id', 'participant_key', 'session_id', 'condition', 'server_time', 'event_type', 'stage', 'target', 'text', 'result', 'details'];
+export const eventColumns = ['event_id', 'participant_key', 'session_id', 'condition', 'server_time', 'event_type', 'stage', 'target', 'text', 'value', 'result', 'duration_ms', 'details'];
 export function csv(columns: string[], rows: Record<string, unknown>[]) {
   const cell = (value: unknown) => {
     let text = String(value ?? '');

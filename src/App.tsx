@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { api, ApiError } from './api.ts';
 import { fields, targetField } from './shared/contracts.ts';
-import type { Answer, AssessmentPhase, AssessmentProgress, EvaluationReply, FieldId, HelpTarget, LearnerContext, SessionInfo, Stage, TutorMessage } from './shared/contracts.ts';
+import type { Answer, AssessmentPhase, AssessmentProgress, EvaluationReply, FieldId, HelpTarget, LearnerContext, ResearchEventInput, SessionInfo, Stage, TutorMessage } from './shared/contracts.ts';
 import { Evaluation } from './components/Evaluation.tsx';
 import { activityStorage, addInteraction, explanationExample, initialState, resolved, restoredState, taskKey, taskRevealSeconds, tokenStorage } from './state.ts';
 import type { ActivityState } from './state.ts';
@@ -41,9 +41,58 @@ export function App() {
   const lastTyping = useRef(0), composing = useRef(false);
   const tutorFocus = useRef<HTMLElement | null>(null);
   const checking = useRef(new Set<FieldId>());
+  const pendingControlEvents = useRef(new Map<string, { value: string; timer: number }>());
+  const lastControlValues = useRef(new Map<string, string>());
+  const timingTask = useRef<ReturnType<typeof taskKey>>(null);
+  const lastTiming = useRef<Record<string, number>>({});
+  const guidanceTelemetry = useRef<{ id: string; target: HelpTarget; shownAt: number } | null>(null);
+  const guidanceCloseReason = useRef('closed');
   const developer = location.pathname === '/developer';
   const developerNavigation = import.meta.env.DEV && session?.developerEnabled === true;
   const activeTask = state ? taskKey(state) : null;
+  function recordActivityEvent(event: Omit<ResearchEventInput, 'event_id'>) {
+    if (!session || developer) return;
+    void api('event', { ...event, event_id: crypto.randomUUID() }, 'POST', { stopOnFailure: false }).catch(() => {
+      setServiceError('Some research interaction data could not be saved. If this continues, contact the researcher.');
+    });
+  }
+  function flushControlEvents() {
+    for (const [target, pending] of pendingControlEvents.current) {
+      clearTimeout(pending.timer);
+      if (lastControlValues.current.get(target) !== pending.value) {
+        recordActivityEvent({ event_type: 'exploration_change', target, value: pending.value });
+        lastControlValues.current.set(target, pending.value);
+      }
+    }
+    pendingControlEvents.current.clear();
+  }
+  function queueControlEvent(target: string, value: string) {
+    const pending = pendingControlEvents.current.get(target);
+    if (pending?.value === value || !pending && lastControlValues.current.get(target) === value) return;
+    if (pending) clearTimeout(pending.timer);
+    const timer = window.setTimeout(() => {
+      const current = pendingControlEvents.current.get(target);
+      if (!current) return;
+      pendingControlEvents.current.delete(target);
+      if (lastControlValues.current.get(target) === current.value) return;
+      recordActivityEvent({ event_type: 'exploration_change', target, value: current.value });
+      lastControlValues.current.set(target, current.value);
+    }, 400);
+    pendingControlEvents.current.set(target, { value, timer });
+  }
+  function recordTaskTiming(target: NonNullable<typeof activeTask>, result: 'checkpoint' | 'completed' | 'left') {
+    const elapsed = Math.round(latest.current?.timers[target] ?? 0);
+    if (result === 'checkpoint' && elapsed - (lastTiming.current[target] ?? 0) < 30_000) return;
+    lastTiming.current[target] = elapsed;
+    recordActivityEvent({ event_type: 'task_timing', target, result, duration_ms: elapsed });
+  }
+  function taskCompletionResult(target: NonNullable<typeof activeTask>) {
+    const current = latest.current;
+    if (!current) return 'left' as const;
+    if (target === 'prediction') return resolved(current.answers.prediction) ? 'completed' as const : 'left' as const;
+    if (target === 'explanation') return resolved(current.answers.explanation) ? 'completed' as const : 'left' as const;
+    return parameterOrder.every(id => resolved(current.answers[id])) ? 'completed' as const : 'left' as const;
+  }
   useEffect(() => {
     const typing = (event: Event) => {
       if (event.target instanceof HTMLElement && event.target.matches('input:not([type=range]), textarea, [contenteditable=true]')) lastTyping.current = Date.now();
@@ -69,6 +118,33 @@ export function App() {
     }).finally(() => setLoading(false));
   }, []);
   useEffect(() => { if (state) sessionStorage.setItem(activityStorage, JSON.stringify(state)); }, [state]);
+  useEffect(() => {
+    const previous = timingTask.current;
+    if (previous && previous !== activeTask) recordTaskTiming(previous, taskCompletionResult(previous));
+    timingTask.current = activeTask;
+  }, [activeTask]);
+  useEffect(() => {
+    if (!activeTask) return;
+    const interval = setInterval(() => recordTaskTiming(activeTask, 'checkpoint'), 30_000);
+    return () => clearInterval(interval);
+  }, [activeTask]);
+  useEffect(() => {
+    const bubble = state?.bubble;
+    const current = guidanceTelemetry.current;
+    if (bubble && bubble.guidanceId && current?.id !== bubble.guidanceId) {
+      const shownAt = Date.now();
+      guidanceTelemetry.current = { id: bubble.guidanceId, target: bubble.target, shownAt };
+      guidanceCloseReason.current = 'closed';
+      recordActivityEvent({ event_type: 'guidance_displayed', target: bubble.target, value: bubble.guidanceId });
+    } else if (!bubble && current) {
+      recordActivityEvent({
+        event_type: 'guidance_dismissed', target: current.target, value: current.id,
+        result: guidanceCloseReason.current, duration_ms: Math.max(0, Date.now() - current.shownAt),
+      });
+      guidanceTelemetry.current = null;
+      guidanceCloseReason.current = 'closed';
+    }
+  }, [state?.bubble]);
   useEffect(() => {
     const onError = (event: Event) => setServiceError((event as CustomEvent<string>).detail);
     window.addEventListener('activity-error', onError);
@@ -117,8 +193,10 @@ export function App() {
     tutorFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     tutorPending.current = true; setTutorBusy(target); setTutorError(null); lastAssessment.current = Date.now();
     const stage = current.stage, phase = current.phase;
+    const guidanceId = crypto.randomUUID();
     try {
-      const result = await api<TutorMessage>('tutor', { requested, context: snapshot(current, target) });
+      const response = await api<TutorMessage>('tutor', { requested, context: snapshot(current, target), guidance_id: guidanceId });
+      const result = { ...response, guidanceId };
       setState(value => {
         if (!value || value.stage !== stage || value.phase !== phase || value.bubble || result.decision !== 'help') return value;
         if (JSON.stringify(value.parameters) !== JSON.stringify(current.parameters) || JSON.stringify(value.belt) !== JSON.stringify(current.belt) || JSON.stringify(value.lastRun) !== JSON.stringify(current.lastRun)) return value;
@@ -169,9 +247,22 @@ export function App() {
   async function check(id: FieldId) {
     const current = latest.current, answer = current?.answers[id];
     if (!current || !answer?.text.trim() || resolved(answer) || checking.current.has(id)) return;
+    flushControlEvents();
     checking.current.add(id); updateAnswer(id, { status: 'checking', feedback: '' });
     try {
       const result = await api<EvaluationReply>('evaluate', { field: id, text: answer.text, revision: answer.revision });
+      const latestState = latest.current;
+      if (result.accepted && latestState?.answers[id].revision === result.revision) {
+        const task = taskKey(latestState);
+        if (id === 'explanation' || parameterOrder.includes(id as typeof parameterOrder[number])) {
+          recordActivityEvent({
+            event_type: 'learning_outcome', target: id,
+            result: id === 'explanation' ? 'accepted' : 'discovered',
+            duration_ms: Math.round(task ? latestState.timers[task] : 0),
+          });
+        }
+        if (latestState.bubble?.target === id) guidanceCloseReason.current = 'answer_accepted';
+      }
       setState(value => {
         if (!value || value.answers[id].revision !== result.revision) return value;
         const task = taskKey(value);
@@ -188,10 +279,15 @@ export function App() {
     finally { checking.current.delete(id); }
   }
   function reveal(id: FieldId) {
+    const current = latest.current;
+    if (!current || !session || current.answers[id].status !== 'editable') return;
+    const task = taskKey(current);
+    if (!task || task === 'prediction' || current.timers[task] < taskRevealSeconds(session.skipSeconds, task) * 1000) return;
+    flushControlEvents();
+    recordActivityEvent({ event_type: 'example_revealed', target: id, result: 'timed_example', duration_ms: Math.round(current.timers[task]) });
+    if (current.bubble?.target === id) guidanceCloseReason.current = 'example_revealed';
     setState(current => {
       if (!current || !session || current.answers[id].status !== 'editable') return current;
-      const task = taskKey(current);
-      if (!task || task === 'prediction' || current.timers[task] < taskRevealSeconds(session.skipSeconds, task) * 1000) return current;
       const example = id === 'explanation' ? explanationExample : parameters[id as keyof typeof parameters].example;
       return recordAnswer({
         ...addInteraction(current, 'reveal', id, 'example'), bubble: current.bubble?.target === id ? null : current.bubble,
@@ -199,6 +295,8 @@ export function App() {
     });
   }
   function go(stage: Stage, animatePalette = false) {
+    flushControlEvents();
+    if (latest.current?.bubble) guidanceCloseReason.current = 'stage_change';
     setPaletteTransition(animatePalette && (stage === 'treadmill' || stage === 'posttest') ? stage : null);
     setState(current => current ? {
       ...addInteraction(current, 'stage', stage, 'entered'), stage, bubble: null,
@@ -226,6 +324,7 @@ export function App() {
     setState(current => current ? { ...current, assessments: { ...current.assessments, [phase]: progress } } : current);
   }
   function dismiss() {
+    guidanceCloseReason.current = 'participant_dismissed';
     setState(current => current ? { ...addInteraction(current, 'guidance', current.bubble?.target ?? '', 'dismissed'), bubble: null } : current);
     lastAssessment.current = Date.now();
     requestAnimationFrame(() => tutorFocus.current?.isConnected && tutorFocus.current.focus({ preventScroll: true }));
@@ -256,6 +355,7 @@ export function App() {
         <div className="parameter-heading"><label htmlFor={`slider-${id}`}>{known ? p.name : `Parameter ${p.number}`}</label>{!known && help(`slider-${id}`)}</div>
         <input id={`slider-${id}`} type="range" min="0" max="100" step="1" value={Math.round(normalized(id, state.parameters[id]) * 100)} aria-describedby={formulaComplete ? `meaning-${id}` : undefined} aria-valuetext={known ? parameterValue(id, state.parameters[id]) : undefined} onChange={event => {
           const next = p.min + Number(event.target.value) / 100 * (p.max - p.min);
+          queueControlEvent(`slider-${id}`, next.toFixed(3));
           setState(value => value ? { ...addInteraction(value, 'slider', `slider-${id}`, next.toFixed(3)), parameters: { ...value.parameters, [id]: next } } : value);
         }} />
         <output htmlFor={`slider-${id}`}>{known && <><ParameterSymbol id={id} /> = {formulaComplete ? parameterValue(id, state.parameters[id]) : `${state.parameters[id].toFixed(id === 'area' ? 3 : 2)} ${p.unit}`}</>}</output>
@@ -292,12 +392,31 @@ export function App() {
           onProgressChange={progress => updateAssessment('pretest', progress)}
           onComplete={answers => completeAssessment('pretest', answers)} />)}
         {state.stage === 'treadmill' && <div className="layout"><Treadmill ref={player} initialPhase={state.phase} belt={state.belt} lastRun={state.lastRun} previousRun={state.previousRun} sceneHelp={help('treadmill-scene')} directionHelp={help('treadmill-direction')} speedHelp={help('treadmill-speed')}
-          onBelt={belt => setState(value => value ? { ...addInteraction(value, 'slider', belt.direction !== value.belt.direction ? 'treadmill-direction' : 'treadmill-speed', belt.direction !== value.belt.direction ? (belt.direction === -1 ? 'left' : 'right') : String(belt.beltSpeed)), belt } : value)}
-          onRun={lastRun => { setMotionBusy(true); setState(value => value ? { ...addInteraction(value, 'run', 'treadmill', `${lastRun.direction}:${lastRun.beltSpeed}`), previousRun: value.phase === 'exploration' ? value.lastRun : value.previousRun, lastRun } : value); }}
+          onBelt={belt => {
+            const current = latest.current;
+            if (!current) return;
+            const directionChanged = belt.direction !== current.belt.direction;
+            const speedChanged = belt.beltSpeed !== current.belt.beltSpeed;
+            const target = directionChanged ? 'treadmill-direction' : speedChanged ? 'treadmill-speed' : null;
+            if (target) {
+              const value = directionChanged ? (belt.direction === -1 ? 'left' : 'right') : String(belt.beltSpeed);
+              queueControlEvent(target, value);
+              setState(existing => existing ? { ...addInteraction(existing, 'slider', target, value), belt } : existing);
+            }
+          }}
+          onRun={lastRun => {
+            flushControlEvents();
+            recordActivityEvent({ event_type: 'treadmill_run', target: 'treadmill', value: JSON.stringify({ belt_speed: lastRun.beltSpeed, direction: lastRun.direction }) });
+            setMotionBusy(true);
+            setState(value => value ? { ...addInteraction(value, 'run', 'treadmill', `${lastRun.direction}:${lastRun.beltSpeed}`), previousRun: value.phase === 'exploration' ? value.lastRun : value.previousRun, lastRun } : value);
+          }}
           onReady={() => { setReady(true); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>("#drop-ball")?.focus({ preventScroll: true })); }} onPrediction={() => { setMotionBusy(false); setState(value => value ? { ...value, phase: 'prediction' } : value); }}
           onFinished={() => { setMotionBusy(false); setState(value => value ? { ...value, phase: 'exploration' } : value); }} />
           <section id="task-window" className={`task card ${state.phase !== 'setup' && !motionBusy ? 'is-current' : ''}`} aria-label="Current task">
-            {state.phase === 'setup' && !motionBusy ? <><h2>Before starting</h2><p>{ready ? 'Select Drop ball to begin.' : 'Confirm both descriptions in the scene, then drop the ball.'}</p><button id="drop-ball" disabled={!ready} onClick={() => player.current?.drop()}>Drop ball</button></> : state.phase !== 'exploration' && motionBusy ? <><h2>Observe the motion</h2><p>The simulation shows the drop, contact, and rising path.</p></> : state.phase === 'prediction' ? <><div className="guidance-heading"><h2 className="task-number">Task 1</h2>{help('prediction')}</div><p className="task-prompt">Which way will the ball’s path bend as it rises?</p><div className="prediction-choices" role="group" aria-label="Your prediction">{(['Left', 'Straight', 'Right'] as const).map((choice, index) => <button key={choice} aria-pressed={state.answers.prediction.text === choice} onClick={() => setState(value => value ? { ...addInteraction(value, 'prediction', 'prediction', choice), bubble: null, answers: { ...value.answers, prediction: { ...value.answers.prediction, text: choice, status: 'accepted', revision: value.answers.prediction.revision + 1 } } } : value)}><span aria-hidden="true">{['↖', '↑', '↗'][index]}</span>{choice}</button>)}</div>{resolved(state.answers.prediction) && <p className="feedback" role="status">Prediction selected. You can change it before revealing.</p>}<button className="flow-action reveal-action" disabled={!resolved(state.answers.prediction)} onClick={() => { setMotionBusy(true); player.current?.reveal(); }}>Reveal what happens</button></> : <><p className="exploration-invitation">Explore the Treadmill Controls below the simulation. Change the direction or speed, then select Run again to compare the paths.</p><h2 className="task-number">Task 2</h2><p className="task-prompt">Why did the ball behave this way? What influences its deflection?</p>{answer('explanation', 'Your explanation', eligible)}<button className="flow-action continue-action" disabled={!resolved(state.answers.explanation)} onClick={() => go('introduction')}>Continue</button></>}
+            {state.phase === 'setup' && !motionBusy ? <><h2>Before starting</h2><p>{ready ? 'Select Drop ball to begin.' : 'Confirm both descriptions in the scene, then drop the ball.'}</p><button id="drop-ball" disabled={!ready} onClick={() => player.current?.drop()}>Drop ball</button></> : state.phase !== 'exploration' && motionBusy ? <><h2>Observe the motion</h2><p>The simulation shows the drop, contact, and rising path.</p></> : state.phase === 'prediction' ? <><div className="guidance-heading"><h2 className="task-number">Task 1</h2>{help('prediction')}</div><p className="task-prompt">Which way will the ball’s path bend as it rises?</p><div className="prediction-choices" role="group" aria-label="Your prediction">{(['Left', 'Straight', 'Right'] as const).map((choice, index) => <button key={choice} aria-pressed={state.answers.prediction.text === choice} onClick={() => {
+              if (latest.current?.answers.prediction.text !== choice) recordActivityEvent({ event_type: 'prediction_selected', target: 'prediction', value: choice });
+              setState(value => value ? { ...addInteraction(value, 'prediction', 'prediction', choice), bubble: null, answers: { ...value.answers, prediction: { ...value.answers.prediction, text: choice, status: 'accepted', revision: value.answers.prediction.revision + 1 } } } : value);
+            }}><span aria-hidden="true">{['↖', '↑', '↗'][index]}</span>{choice}</button>)}</div>{resolved(state.answers.prediction) && <p className="feedback" role="status">Prediction selected. You can change it before revealing.</p>}<button className="flow-action reveal-action" disabled={!resolved(state.answers.prediction)} onClick={() => { setMotionBusy(true); player.current?.reveal(); }}>Reveal what happens</button></> : <><p className="exploration-invitation">Explore the Treadmill Controls below the simulation. Change the direction or speed, then select Run again to compare the paths.</p><h2 className="task-number">Task 2</h2><p className="task-prompt">Why did the ball behave this way? What influences its deflection?</p>{answer('explanation', 'Your explanation', eligible)}<button className="flow-action continue-action" disabled={!resolved(state.answers.explanation)} onClick={() => go('introduction')}>Continue</button></>}
           </section></div>}
         {state.stage === 'introduction' && <Introduction onContinue={() => go('formula')} />}
         {state.stage === 'formula' && <>{!state.formulaIntroduced && <GuidanceDialog label="About this simulation" close={() => setState(value => value ? { ...value, formulaIntroduced: true } : value)}><h2>About this simulation</h2><p>This is a spinning ball moving through air.</p><p>The view follows the ball, so its centre stays still while the surrounding air moves past it.</p></GuidanceDialog>}<div className={`formula-layout ${formulaComplete ? 'formula-complete' : ''}`}><section className="formula-simulation" aria-label="Formula simulation and controls"><div className="scene"><FormulaScene values={state.parameters} /></div>

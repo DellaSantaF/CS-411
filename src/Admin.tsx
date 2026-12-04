@@ -33,7 +33,7 @@ export function Admin() {
         const text = await (await request(`events.csv?session_id=${encodeURIComponent(record.session_id)}`)).text();
         pieces.push(index === 0 ? text : text.slice(text.indexOf('\n') + 1));
       }
-      if (!pieces.length) pieces.push('event_id,participant_key,session_id,condition,server_time,event_type,stage,target,text,result,details\r\n');
+      if (!pieces.length) pieces.push('event_id,participant_key,session_id,condition,server_time,event_type,stage,target,text,value,result,duration_ms,details\r\n');
       blob = new Blob(pieces, { type: 'text/csv;charset=utf-8' });
     } else blob = await (await request(name)).blob();
     const url = URL.createObjectURL(blob), anchor = document.createElement('a');

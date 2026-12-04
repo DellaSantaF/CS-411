@@ -11,8 +11,9 @@ function stop(message: string) {
   queue.stop(message); sessionStorage.setItem(endedKey, message);
   window.dispatchEvent(new CustomEvent('activity-error', { detail: message }));
 }
-export function api<T>(path: string, data?: unknown, method = 'POST'): Promise<T> {
+export function api<T>(path: string, data?: unknown, method = 'POST', options: { stopOnFailure?: boolean } = {}): Promise<T> {
   const creating = path === 'session' && data !== undefined;
+  const stopOnFailure = options.stopOnFailure !== false;
   if (creating) { queue.reset(); sessionStorage.removeItem(endedKey); }
   const action = async () => {
     const mutating = data !== undefined;
@@ -24,12 +25,12 @@ export function api<T>(path: string, data?: unknown, method = 'POST'): Promise<T
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         ...(mutating ? { body: JSON.stringify(data) } : {}) });
       const result = await response.json();
-      if (result.attemptEnded || mutating && (result.code === 'attempt_ended' || response.status >= 500)) stop(result.message ?? interrupted);
+      if (result.attemptEnded || stopOnFailure && mutating && (result.code === 'attempt_ended' || response.status >= 500)) stop(result.message ?? interrupted);
       if (result.code === 'ai_limit') window.dispatchEvent(new CustomEvent('activity-error', { detail: result.message }));
       if (!response.ok) throw new ApiError(result.message ?? interrupted, response.status);
       return result as T;
     } catch (error) {
-      if (!(error instanceof ApiError) && mutating) stop(interrupted);
+      if (!(error instanceof ApiError) && mutating && stopOnFailure) stop(interrupted);
       throw error;
     }
   };
