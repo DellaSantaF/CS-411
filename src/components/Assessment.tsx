@@ -95,6 +95,14 @@ function TextResponse({ value, onChange, label = 'YOUR RESPONSE' }: { value: str
   </>;
 }
 
+function CalculationResponse({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  return <>
+    <label className="assessment-field-label" htmlFor={id}>SHOW YOUR CALCULATION (OPTIONAL)</label>
+    <textarea className="assessment-answer-area" id={id} maxLength={5000} rows={3} value={value}
+      onChange={event => onChange(event.target.value)} placeholder="Write the formula and how you used the given values..." />
+  </>;
+}
+
 function ForceResponse({ id, value, onChange, actions }: { id: string; value: string; onChange: (value: string) => void; actions: ReactNode }) {
   return <>
     <label className="assessment-field-label" htmlFor={id}>YOUR CALCULATED FORCE</label>
@@ -120,8 +128,9 @@ function SphereScene({ spinning = false }: { spinning?: boolean }) {
   </div>;
 }
 
-function QuestionContent({ task, draft, vector, onDraftChange, canvasRef, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, actions }: {
-  task: number; draft: string; vector: VectorCoordinates | null; onDraftChange: (value: string) => void;
+function QuestionContent({ task, draft, calculation, vector, onDraftChange, onCalculationChange, canvasRef, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, actions }: {
+  task: number; draft: string; calculation: string; vector: VectorCoordinates | null;
+  onDraftChange: (value: string) => void; onCalculationChange: (value: string) => void;
   actions: ReactNode;
   canvasRef: RefObject<HTMLCanvasElement | null>;
   onPointerDown: (event: ReactPointerEvent<HTMLCanvasElement>) => void;
@@ -171,6 +180,7 @@ function QuestionContent({ task, draft, vector, onDraftChange, canvasRef, onPoin
       </math>
     </div>
     <ForceResponse id="coulomb-answer" value={draft} onChange={onDraftChange} actions={actions} />
+    <CalculationResponse id="coulomb-work" value={calculation} onChange={onCalculationChange} />
   </>;
   if (task === 2) return <>
     <div className="assessment-sphere-comparison" role="img" aria-label="Two spheres moving from left to right with relative airflow pointing left. Sphere A is not spinning. Sphere B is spinning counterclockwise.">
@@ -202,6 +212,7 @@ function QuestionContent({ task, draft, vector, onDraftChange, canvasRef, onPoin
       <li><i>g</i> = 9.81 m/s<sup>2</sup></li>
     </ul>
     <ForceResponse id="force-answer" value={draft} onChange={onDraftChange} actions={actions} />
+    <CalculationResponse id="force-work" value={calculation} onChange={onCalculationChange} />
   </>;
   return <TextResponse value={draft} onChange={onDraftChange} />;
 }
@@ -286,8 +297,10 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
     setError('');
     const answer = task === 0
       ? progress.vector ? `Arrow placed from (${Math.round(progress.vector.startX)}, ${Math.round(progress.vector.startY)}) to (${Math.round(progress.vector.endX)}, ${Math.round(progress.vector.endY)})` : ''
-      : progress.draft.trim();
-    if (!answer) {
+      : task === 1 || task === 4
+        ? `Final answer: ${progress.draft.trim()}\nCalculation: ${progress.calculation.trim()}`
+        : progress.draft.trim();
+    if (task === 0 ? !answer : !progress.draft.trim()) {
       setError(task === 0 ? 'Drag on the figure to place a force vector before confirming.' : task === 4 || task === 1
         ? 'Enter your calculated force before confirming.'
         : task === 3 ? 'List at least one variable before confirming.' : 'Write an answer before confirming.');
@@ -295,7 +308,7 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
     }
     const answers = [...progress.answers, answer];
     if (task < taskCount - 1) {
-      onProgressChange({ ...progress, currentTask: task + 1, answers, draft: '', vector: null });
+      onProgressChange({ ...progress, currentTask: task + 1, answers, draft: '', calculation: '', vector: null });
       return;
     }
     setSubmitting(true);
@@ -328,10 +341,10 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
   ][task];
   const description = [
     'A car has just crossed the line in front of a traffic light and is accelerating to the right. Place an arrow on the car to show the direction of the acceleration force.',
-    'Two point charges interact in air. Use Coulomb’s law and the provided values to calculate the magnitude of the electric force. Enter a number; an estimate is okay.',
+    'Two point charges interact in air. Use Coulomb’s law and the provided values to calculate the magnitude of the electric force. Enter a number; an estimate is okay. Show your setup for partial credit.',
     'Imagine two identical spheres moving from left to right through still air at the same speed. Sphere A does not spin. Sphere B spins counterclockwise when viewed from the front. How does sphere B behave differently, and why?',
-    'List the variables you think could affect the behavior or deflection of a spinning sphere moving through air. Use words, symbols, or both.',
-    'A ball moves through air. Use the values below to calculate the magnitude of the force acting on it due to its spin. Some of the values may not be needed.',
+    'List the quantities in the Magnus force equation that you think affect the force on a spinning sphere moving through air. Use words, symbols, or both.',
+    'A ball moves through air. Use the values below to calculate the magnitude of the force acting on it due to its spin. Some of the values may not be needed. Show your setup for partial credit.',
     'An experiment measures a force on an object moving through a fluid. In Trial B, the fluid density is four times that in Trial A. The object is unchanged, and speed is the only other factor that changes. By what factor must the speed in Trial B be multiplied to keep the measured force the same? Explain your reasoning. If you think there is not enough information, say what is missing.',
   ][task];
   const isForceTask = task === 1 || task === 4;
@@ -351,8 +364,9 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
             <span>Task {task + 1} / {taskCount}</span>
           </div>
           <p className="assessment-question-description">{description}</p>
-          <QuestionContent task={task} draft={progress.draft} vector={progress.vector} actions={isForceTask ? answerButton : null}
+          <QuestionContent task={task} draft={progress.draft} calculation={progress.calculation} vector={progress.vector} actions={isForceTask ? answerButton : null}
             onDraftChange={draft => onProgressChange({ ...progress, draft })}
+            onCalculationChange={calculation => onProgressChange({ ...progress, calculation })}
             canvasRef={canvasRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
             onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} />
         </div>

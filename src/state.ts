@@ -17,7 +17,7 @@ export interface ActivityState {
   formulaIntroduced: boolean; exploredControls: string[]; interactions: Interaction[]; bubble: TutorMessage | null;
 }
 export function initialAssessmentProgress(): AssessmentProgress {
-  return { currentTask: 0, answers: [], draft: '', vector: null, submitted: false };
+  return { currentTask: 0, answers: [], draft: '', calculation: '', vector: null, submitted: false };
 }
 function restoreAssessmentProgress(saved: unknown): AssessmentProgress {
   const fresh = initialAssessmentProgress();
@@ -36,6 +36,7 @@ function restoreAssessmentProgress(saved: unknown): AssessmentProgress {
     currentTask,
     answers,
     draft: typeof candidate.draft === 'string' && candidate.draft.length <= 5000 ? candidate.draft : '',
+    calculation: typeof candidate.calculation === 'string' && candidate.calculation.length <= 5000 ? candidate.calculation : '',
     vector,
     submitted,
   };

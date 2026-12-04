@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import { controlTargets, fields, helpTargets, targetField } from '../src/shared/contracts.ts';
+import { assessmentMaxPoints, assessmentTotalPoints, isAssessmentPhase } from '../src/shared/assessment-rubric.ts';
 import { parameters as parameterDefinitions } from '../src/physics/formula.ts';
 import type { AssessmentPhase, DeveloperSettings, EvaluationRequest, LearnerContext, SessionInfo, Stage } from '../src/shared/contracts.ts';
 import type { CheckedAnswer, GuidanceContext } from './ai/contracts.ts';
@@ -15,9 +16,32 @@ import { protectGuidance } from './ai/guidance.ts';
 import { providersFromEnvironment } from './ai/providers.ts';
 import type { Providers } from './ai/providers.ts';
 
-type Session = { info: SessionInfo; settings: DeveloperSettings; checks: CheckedAnswer[]; guidance: { target: string; message: string }[]; assessments?: Partial<Record<AssessmentPhase, string>>; evaluation?: string; calls: number; pending: number; authKey: string; startedAt: string; stage: Stage; callLimit: number; limitReached: boolean; limitReachedAt: string; ended: boolean; technicalError: string; lastProactive: number };
+type Session = { info: SessionInfo; settings: DeveloperSettings; checks: CheckedAnswer[]; guidance: { target: string; message: string }[]; assessments?: Partial<Record<AssessmentPhase, string>>; assessmentGrades?: Partial<Record<AssessmentPhase, { scores: number[]; gradedAt: string }>>; evaluation?: string; calls: number; pending: number; authKey: string; startedAt: string; stage: Stage; callLimit: number; limitReached: boolean; limitReachedAt: string; ended: boolean; technicalError: string; lastProactive: number };
 class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
 const defaults = (): DeveloperSettings => ({ skipSeconds: 240, thinkingTime: 'balanced', evaluator: 'auto', tutor: 'auto' });
+function assessmentGradeEvents(session: Session | null): Event[] {
+  if (!session?.assessmentGrades) return [];
+  return (['pretest', 'posttest'] as const).flatMap(phase => {
+    const grade = session.assessmentGrades?.[phase];
+    if (!grade) return [];
+    const total = grade.scores.reduce((sum, score) => sum + score, 0);
+    const events = grade.scores.map((score, index): Event => ({
+      event_id: `assessment_score_${phase}_${index + 1}`,
+      participant_key: session.info.participantKey, session_id: session.info.sessionId,
+      condition: session.info.condition, server_time: grade.gradedAt, event_type: 'assessment_score',
+      stage: phase, target: `task_${index + 1}`, result: `${score}/${assessmentMaxPoints[index]}`,
+      details: 'Researcher-assigned points',
+    }));
+    events.push({
+      event_id: `assessment_scored_${phase}`,
+      participant_key: session.info.participantKey, session_id: session.info.sessionId,
+      condition: session.info.condition, server_time: grade.gradedAt, event_type: 'assessment_scored',
+      stage: phase, target: phase, result: `${total}/${assessmentTotalPoints}`,
+      details: 'Researcher-assigned total',
+    });
+    return events;
+  });
+}
 
 export async function createActivityHandler({ developerEnabled = process.env.DEVELOPER_TOOLS !== '0', providers: suppliedProviders, storage = memoryStorage(), adminSecret = process.env.ADMIN_SECRET, loadLocalMapping = true, maxLiveCalls = Number(process.env.OPENAI_MAX_CALLS_PER_SESSION || 200) }: { developerEnabled?: boolean; providers?: Providers; storage?: Storage; adminSecret?: string; loadLocalMapping?: boolean; maxLiveCalls?: number } = {}) {
   const providers = suppliedProviders ?? await providersFromEnvironment();
@@ -127,6 +151,44 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
       const url = new URL(request.url);
       if (url.pathname.startsWith('/api/admin/')) {
         if (!isAdmin(request.headers.get('authorization'), adminSecret)) throw new HttpError(401, 'Researcher password required.');
+        if (url.pathname === '/api/admin/assessment') {
+          const data = request.method === 'POST' ? await body(request) : null;
+          const sessionId = typeof data?.session_id === 'string' ? data.session_id : url.searchParams.get('session_id') ?? '';
+          const phaseValue = data ? data.phase : url.searchParams.get('phase');
+          if (!/^(?:[0-9]{5}|[a-f0-9-]{36})$/.test(sessionId)) throw new HttpError(400, 'Choose a valid session.');
+          if (!isAssessmentPhase(phaseValue)) throw new HttpError(400, 'Choose pretest or posttest.');
+          const session = await storage.get<Session>('sessions', sessionId);
+          if (!session) throw new HttpError(404, 'Session not found.');
+          if (request.method === 'GET') {
+            if (!session.assessments?.[phaseValue]) throw new HttpError(409, 'That assessment has not been submitted yet.');
+            const records = await storage.list<Event>('events', `${sessionId}/`);
+            const answers = assessmentMaxPoints.map((_, index) => {
+              const answer = records.find(record => record.event_type === 'assessment_answer'
+                && record.stage === phaseValue && record.target === `task_${index + 1}`);
+              return answer?.text;
+            });
+            if (answers.some(answer => typeof answer !== 'string')) throw new Error('Submitted assessment answers are incomplete in storage.');
+            return json(200, {
+              phase: phaseValue,
+              answers,
+              scores: session.assessmentGrades?.[phaseValue]?.scores ?? null,
+              gradedAt: session.assessmentGrades?.[phaseValue]?.gradedAt ?? null,
+            });
+          }
+          if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed.');
+          if (!data) throw new HttpError(400, 'Invalid request.');
+          if (data.phase !== phaseValue || data.session_id !== sessionId) throw new HttpError(400, 'Assessment details do not match the request.');
+          if (!session.assessments?.[phaseValue]) throw new HttpError(409, 'That assessment has not been submitted yet.');
+          if (!Array.isArray(data.scores) || data.scores.length !== assessmentMaxPoints.length
+            || !data.scores.every((score, index) => Number.isInteger(score) && score >= 0 && score <= assessmentMaxPoints[index])) {
+            throw new HttpError(400, 'Enter a whole-number score within the maximum for every question.');
+          }
+          const scores = data.scores as number[];
+          session.assessmentGrades ??= {};
+          session.assessmentGrades[phaseValue] = { scores, gradedAt: new Date().toISOString() };
+          await save(session);
+          return json(200, { saved: true, phase: phaseValue, total: scores.reduce((sum, score) => sum + score, 0), maximum: assessmentTotalPoints });
+        }
         if (url.pathname === '/api/admin/import' && request.method === 'POST') {
           const data = await body(request, 512_000);
           let mapping: Participant[];
@@ -139,6 +201,7 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         const summaries = async () => (await storage.list<Session>('sessions')).map(s => ({
           participant_key: s.info.participantKey, session_id: s.info.sessionId, condition: s.info.condition,
           started_at: s.startedAt, stage: s.stage, ai_calls_used: s.calls, ai_call_limit: s.callLimit,
+          pretest_submitted: !!s.assessments?.pretest, posttest_submitted: !!s.assessments?.posttest,
           completed: !!s.assessments?.posttest,
           ai_limit_reached: s.limitReached, ai_limit_reached_at: s.limitReachedAt,
           attempt_ended: s.ended || !!s.pending, technical_error: s.technicalError || (s.pending ? 'Unfinished request; may still be running.' : ''),
@@ -148,7 +211,11 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         if (name === 'sessions.csv' || name === 'events.csv') {
           const sessionId = url.searchParams.get('session_id');
           if (name === 'events.csv' && (!sessionId || !/^(?:[0-9]{5}|[a-f0-9-]{36})$/.test(sessionId))) throw new HttpError(400, 'Choose a session_id or use the admin download button to export all sessions.');
-          const content = name === 'sessions.csv' ? csv(sessionColumns, await summaries()) : csv(eventColumns, await storage.list<Event>('events', `${sessionId}/`));
+          const selectedSessionId = sessionId ?? '';
+          const content = name === 'sessions.csv' ? csv(sessionColumns, await summaries()) : csv(eventColumns, [
+            ...(await storage.list<Event>('events', `${selectedSessionId}/`)),
+            ...assessmentGradeEvents(await storage.get<Session>('sessions', selectedSessionId)),
+          ]);
           return new Response(content, { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="${name}"` } });
         }
         throw new HttpError(404, 'Not found.');

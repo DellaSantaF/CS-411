@@ -8,7 +8,7 @@ export type Stage = 'pretest' | 'treadmill' | 'introduction' | 'formula' | 'post
 export type AssessmentPhase = Extract<Stage, 'pretest' | 'posttest'>;
 export interface VectorCoordinates { startX: number; startY: number; endX: number; endY: number }
 export interface AssessmentProgress {
-  currentTask: number; answers: string[]; draft: string; vector: VectorCoordinates | null; submitted: boolean;
+  currentTask: number; answers: string[]; draft: string; calculation: string; vector: VectorCoordinates | null; submitted: boolean;
 }
 export type TreadmillPhase = 'setup' | 'prediction' | 'exploration';
 export const controlTargets = ['treadmill-direction', 'treadmill-speed', 'slider-cl', 'slider-rho', 'slider-v', 'slider-area'] as const;

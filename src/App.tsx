@@ -217,7 +217,7 @@ export function App() {
     await api('assessment', { phase, answers });
     setState(current => {
       if (!current) return current;
-      const progress = { ...current.assessments[phase], answers, currentTask: answers.length, draft: '', vector: null, submitted: true };
+      const progress = { ...current.assessments[phase], answers, currentTask: answers.length, draft: '', calculation: '', vector: null, submitted: true };
       return { ...current, assessments: { ...current.assessments, [phase]: progress } };
     });
     setTutorError(null);

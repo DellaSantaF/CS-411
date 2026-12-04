@@ -92,6 +92,7 @@ test('pre- and post-test answers are saved as distinct events within the authent
   const session = await (await call('session', '', { key: '00427' })).json();
   const summary = async () => (await (await call('admin/sessions', secret)).json())[0];
   assert.equal((await summary()).completed, false);
+  assert.equal((await call(`admin/assessment?session_id=${session.session.sessionId}&phase=pretest`, secret)).status, 409);
   const pretestAnswers = [
     'Arrow placed from (200, 150) to (280, 150)',
     '1.0',
@@ -104,6 +105,18 @@ test('pre- and post-test answers are saved as distinct events within the authent
   assert.equal((await call('assessment', session.token, { phase: 'pretest', answers: pretestAnswers.slice(1) })).status, 400);
   assert.deepEqual(await (await call('assessment', session.token, { phase: 'pretest', answers: pretestAnswers })).json(), { saved: true, phase: 'pretest' });
   assert.deepEqual(await (await call('assessment', session.token, { phase: 'pretest', answers: pretestAnswers })).json(), { saved: true, phase: 'pretest' }, 'a retry of the same completed assessment is idempotent');
+  assert.equal((await call('admin/assessment', '', { session_id: session.session.sessionId, phase: 'pretest', scores: [2, 2, 3, 4, 2, 3] })).status, 401);
+  assert.equal((await call('admin/assessment', secret, { session_id: session.session.sessionId, phase: 'pretest', scores: [2, 2, 3, 4, 2, 4] })).status, 400, 'scores cannot exceed a question maximum');
+  assert.deepEqual(await (await call('admin/assessment', secret, { session_id: session.session.sessionId, phase: 'pretest', scores: [2, 2, 3, 4, 2, 3] })).json(),
+    { saved: true, phase: 'pretest', total: 16, maximum: 16 });
+  assert.deepEqual(await (await call('admin/assessment', secret, { session_id: session.session.sessionId, phase: 'pretest', scores: [1, 2, 3, 4, 2, 3] })).json(),
+    { saved: true, phase: 'pretest', total: 15, maximum: 16 }, 'a researcher can revise a saved grade');
+  const pretestGrade = await (await call(`admin/assessment?session_id=${session.session.sessionId}&phase=pretest`, secret)).json();
+  assert.deepEqual(pretestGrade.answers, pretestAnswers);
+  assert.deepEqual(pretestGrade.scores, [1, 2, 3, 4, 2, 3]);
+  assert.equal(typeof pretestGrade.gradedAt, 'string');
+  const participantSession = await (await call('session', session.token)).json();
+  assert.equal(JSON.stringify(participantSession).includes('assessmentGrades'), false, 'scores are not exposed through the participant session API');
 
   for (const stage of ['treadmill', 'introduction', 'formula', 'posttest']) {
     assert.equal((await call('record', session.token, { stage })).status, 200);
@@ -112,6 +125,10 @@ test('pre- and post-test answers are saved as distinct events within the authent
   const posttestAnswers = pretestAnswers.map((answer, index) => `Post-test ${index + 1}: ${answer}`);
   assert.deepEqual(await (await call('assessment', session.token, { phase: 'posttest', answers: posttestAnswers })).json(), { saved: true, phase: 'posttest' });
   assert.equal((await summary()).completed, true);
+  assert.equal((await summary()).pretest_submitted, true);
+  assert.equal((await summary()).posttest_submitted, true);
+  assert.deepEqual(await (await call('admin/assessment', secret, { session_id: session.session.sessionId, phase: 'posttest', scores: [0, 1, 2, 3, 1, 2] })).json(),
+    { saved: true, phase: 'posttest', total: 9, maximum: 16 });
   assert.equal((await call('session', '', { key: '00427' })).status, 409);
   assert.equal((await call('session', session.token)).status, 200, 'completed participation remains readable on reload');
 
@@ -138,6 +155,10 @@ test('pre- and post-test answers are saved as distinct events within the authent
   assert.ok(exported.includes('assessment_answer'));
   assert.ok(exported.includes('"pretest","task_1"'));
   assert.ok(exported.includes('"posttest","task_6"'));
+  assert.ok(exported.includes('assessment_score'));
+  assert.ok(exported.includes('"pretest","task_1","","1/2"'));
+  assert.ok(exported.includes('"posttest","task_6","","2/3"'));
+  assert.ok(exported.includes('assessment_scored'));
   assert.ok(exported.includes(session.session.participantKey));
   assert.ok(exported.includes(session.session.sessionId));
 });
