@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 
 import { controlTargets, fields, helpTargets, targetField } from '../src/shared/contracts.ts';
 import { assessmentMaxPoints, assessmentTotalPoints, isAssessmentPhase } from '../src/shared/assessment-rubric.ts';
+import { qualitativeMaxLength, qualitativeQuestions, requiredQualitativeCount } from '../src/shared/questionnaire.ts';
 import { parameters as parameterDefinitions } from '../src/physics/formula.ts';
 import type { AssessmentPhase, DeveloperSettings, EvaluationRequest, LearnerContext, ResearchEventInput, SessionInfo, Stage } from '../src/shared/contracts.ts';
 import type { CheckedAnswer, GuidanceContext } from './ai/contracts.ts';
@@ -368,15 +369,28 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
           return await reply(200, { saved: true, phase });
         }
         if (url.pathname === '/api/evaluation' && request.method === 'POST') {
-          const data = await body(request);
+          const data = await body(request, 6 * qualitativeMaxLength * qualitativeQuestions.length + 1024);
           if (!Array.isArray(data.answers) || data.answers.length !== 8 || !data.answers.every(n => Number.isInteger(n) && n >= 1 && n <= 7)) throw new HttpError(400, 'Submit all eight questionnaire answers.');
-          const digest = createHash('sha256').update(JSON.stringify(data.answers)).digest('hex');
+          // A previously saved UEQ-S-only submission can still be retried by an older client.
+          if (data.qualitativeAnswers === undefined && session.evaluation === createHash('sha256').update(JSON.stringify(data.answers)).digest('hex')) {
+            return await reply(200, { saved: true });
+          }
+          if (!Array.isArray(data.qualitativeAnswers) || data.qualitativeAnswers.length !== qualitativeQuestions.length
+            || !data.qualitativeAnswers.every((answer, index) => typeof answer === 'string' && answer.length <= qualitativeMaxLength
+              && (index >= requiredQualitativeCount || answer.trim().length > 0))) {
+            throw new HttpError(400, 'Answer the five mandatory qualitative questions.');
+          }
+          const qualitativeAnswers = (data.qualitativeAnswers as string[]).map(answer => answer.trim());
+          const digest = createHash('sha256').update(JSON.stringify([data.answers, qualitativeAnswers])).digest('hex');
           if (session.evaluation) {
             if (session.evaluation !== digest) throw new HttpError(409, 'This questionnaire has already been submitted.');
             return await reply(200, { saved: true });
           }
           if (!session.assessments?.posttest || session.stage !== 'evaluation') throw new HttpError(409, 'Complete the post-test before the questionnaire.');
           for (const [index, answer] of data.answers.entries()) await event(session, 'evaluation_answer', { target: `item_${index + 1}`, text: String(answer) });
+          for (const [index, answer] of qualitativeAnswers.entries()) {
+            if (answer) await event(session, 'qualitative_answer', { target: `q${index + 1}`, text: answer });
+          }
           await event(session, 'evaluation_submitted', { target: 'ueq_s', result: '8' });
           session.evaluation = digest;
           return await reply(200, { saved: true });

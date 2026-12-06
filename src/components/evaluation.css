@@ -12,6 +12,10 @@
 .evaluation-choice input:checked + span, .evaluation-example-dot.selected { background: #326b67; box-shadow: inset 0 0 0 4px white; }
 .evaluation-choice input:focus-visible + span { outline: 3px solid #397eaa; outline-offset: 3px; }
 .evaluation-items .evaluation-row + .evaluation-row { border-top: 1px solid #eee; }
-.evaluation-actions { display: flex; justify-content: flex-end; margin-top: 24px; }
+.evaluation-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }
 .evaluation-error { color: #a32323; }
+.evaluation-fields { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.evaluation-question { display: grid; gap: 8px; padding: 13px 0; line-height: 1.6; }
+.evaluation-question + .evaluation-question { border-top: 1px solid #eee; }
+.evaluation-question textarea { width: 100%; margin: 0; font: inherit; }
 @media (max-width: 600px) { .evaluation { padding: 20px 12px; } .evaluation-row { grid-template-columns: minmax(65px, 1fr) minmax(195px, 2fr) minmax(65px, 1fr); gap: 4px; font-size: 13px; } .evaluation-choice { width: 27px; } }

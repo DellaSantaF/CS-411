@@ -6,7 +6,7 @@ Read [integration notes](./integration-notes.md) for implementation and verifica
 
 ## Flow
 
-Participant key -> six-question pre-test -> pre-test completion -> treadmill -> illustrated introduction -> formula discovery -> learning completion -> the same six-question post-test -> post-test completion -> UEQ-S instructions and questionnaire -> completion.
+Participant key -> six-question pre-test -> pre-test completion -> treadmill -> illustrated introduction -> formula discovery -> learning completion -> the same six-question post-test -> post-test completion -> UEQ-S instructions -> UEQ-S ratings -> qualitative feedback -> completion.
 
 Navigation is learner-controlled. Acceptance never advances the activity automatically. Exactly two simulations are in scope.
 
@@ -31,14 +31,14 @@ Hosting architecture and scope are documented in [the hosting reference](./hosti
 ## Assessments
 
 - The same six questions are presented before the treadmill and after formula discovery. They have no AI support, correctness feedback, or scoring feedback; participants work from their current understanding.
-- After a successful pre-test submission, the thank-you screen offers Start the learning experience. Entering the treadmill and leaving formula exploration each reveal the next background palette from the center outward. After a successful post-test submission, the thank-you screen offers Go to questionnaire, which opens the two-page UEQ-S.
+- After a successful pre-test submission, the thank-you screen offers Start the learning experience. Entering the treadmill and leaving formula exploration each reveal the next background palette from the center outward. After a successful post-test submission, the thank-you screen offers Go to evaluation, which opens the User Experience Questionnaire instructions.
 - Both tests use a warm assessment palette with the application's type and controls. Each centered task card shows the task number to the right of the question title and the confirmation button at the bottom right. The top-edge activity progress bar advances as answers are confirmed.
 - Current task, completed responses, text and calculation drafts, and the vector drawing are retained in the current tab's session storage. Calculation work is optional on the two numeric questions. Only a completed assessment is sent to the server.
 - Each answer is recorded as an `assessment_answer` event, with stage `pretest` or `posttest`, target `task_1` through `task_6`, and the response in `text`; numeric responses include both the final value and any calculation work. An `assessment_submitted` event marks the end of each set. Participant key, session ID, and condition are assigned by the authenticated activity session; both assessments appear in that session's event export.
 - Researchers manually score each submitted assessment in the administration page, using the shared [assessment rubric](./src/shared/assessment-rubric.ts). Question maximums are 2, 2, 3, 4, 2, and 3 points respectively (16 total). The numeric-question rubrics award partial credit for formula structure, relevant variables, and squared terms; arithmetic and rounding differences do not affect a score when the working is shown. Scores are stored per session, can be revised, and appear in event exports as `assessment_score` and `assessment_scored` records. Scores and correctness feedback are never shown to participants.
 - Task 4 explicitly asks for quantities in the Magnus force equation so its four-point rubric can be applied consistently to spin/lift coefficient, fluid density, relative speed, and sphere size/cross-sectional area.
 - Assessment submission uses the activity API, not the standalone Netlify form. A failed submission does not advance the activity; identical retries are idempotent.
-- The UEQ-S requires one response per item. Its page and selections persist in the current tab; submission records eight `evaluation_answer` events with targets `item_1` through `item_8` and values 1–7 from left to right, followed by `evaluation_submitted`. Identical submissions are idempotent. The existing researcher completion flag continues to mean post-test submission.
+- The UEQ-S requires one response per item. The first five [qualitative questions](./qualitative_questions.md) are mandatory and marked with a red asterisk; the last is optional. The questionnaire page, ratings, and drafts persist in the current tab. **Submit and end participation** saves eight `evaluation_answer` events (`item_1` through `item_8`, values 1–7 from left to right) and one `qualitative_answer` event for each nonblank response (`q1` through `q6`), followed by `evaluation_submitted`. Identical submissions are idempotent. The existing researcher completion flag continues to mean post-test submission.
 
 ## Research event collection
 

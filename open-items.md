@@ -4,12 +4,9 @@ Updated 3 December 2026. This is the single place for outstanding work and obser
 
 ## Work queue
 
-- [x] **AI-01: Visual overview of model integration.** The [AI model overview](./ai-model-overview.md) traces learner actions through the backend and models, with code links and the exact prompts, rubrics and physics excerpts sent to OpenAI.
-- [x] **DATA-01: Detailed research records.** Added authenticated, stage-validated exploration, prediction/run, learning outcome/reveal, guidance display/dismissal, and active-time events. Finalized the event CSV schema with `value` and `duration_ms`; event UUIDs make retries idempotent and tutor-help records correlate to displayed hints. Validation: all 34 tests, production build, and packaged Netlify check passed; API tests cover event validation, deduplication, correlation, CSV export, and nonfatal storage failure. Browser end-to-end event capture was not manually exercised.
-
 ## Improvement notes from trying the application
 
-Add rough notes here whenever you try the application. Screenshots, exact wording and steps are useful when available; unfinished thoughts are welcome. Give each note a stable ID so it can be referenced in a request.
+Add rough notes here whenever you try the application. Give each note a stable ID so it can be referenced in a request.
 
 ### Notes to implement
 
@@ -22,6 +19,11 @@ When asked to implement notes, read this file, the [activity specification](./ac
 Example request: "Implement UX-01 and UX-03 from open-items.md" or "Implement all ready improvement notes from open-items.md."
 
 ### Completed improvement notes
+
+- **EVAL-03: Qualitative questionnaire.** Added the six [qualitative questions](./qualitative_questions.md) after the UEQ-S ratings. The first five are mandatory, and **Submit and end participation** saves both sets of responses and shows the thank-you screen. TypeScript and one focused API test passed; the test covers both support conditions, validation, retry behavior, and export.
+
+- **AI-01: Visual overview of model integration.** The [AI model overview](./ai-model-overview.md) traces learner actions through the backend and models, with code links and the exact prompts, rubrics and physics excerpts sent to OpenAI.
+- **DATA-01: Detailed research records.** Added authenticated, stage-validated exploration, prediction/run, learning outcome/reveal, guidance display/dismissal, and active-time events. Finalized the event CSV schema with `value` and `duration_ms`; event UUIDs make retries idempotent and tutor-help records correlate to displayed hints. Validation: all 34 tests, production build, and packaged Netlify check passed; API tests cover event validation, deduplication, correlation, CSV export, and nonfatal storage failure. Browser end-to-end event capture was not manually exercised.
 
 - **UI-01.** The header Previous/Next shortcuts require both a Vite development build and server-enabled developer tools. Verified that the production build hid the shortcuts in both conditions even when the mocked server enabled them. The development build showed the shortcuts with the server flag enabled and hid them with it disabled.
 - **UI-02.** The exploration cards use compact heading rows, keep the slider and live value side by side, and give the description the full card width. Verified the layout of all four cards in production Edge in both conditions.

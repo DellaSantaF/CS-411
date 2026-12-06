@@ -341,7 +341,7 @@ export function App() {
       onText={text => { const value = latest.current!.answers[id]; updateAnswer(id, { text, revision: value.revision + 1, feedback: '' }); }}
       onCheck={() => void check(id)} onReveal={() => reveal(id)} />;
   }
-  const stageLabel = !state ? 'Participant entry' : ({ pretest: 'Pre-test', treadmill: 'Treadmill', introduction: 'Introduction', formula: 'Formula exploration', posttest: 'Post-test', evaluation: 'Questionnaire' })[state.stage];
+  const stageLabel = !state ? 'Participant entry' : ({ pretest: 'Pre-test', treadmill: 'Treadmill', introduction: 'Introduction', formula: 'Formula exploration', posttest: 'Post-test', evaluation: 'Evaluation' })[state.stage];
   const stages: Stage[] = ['pretest', 'treadmill', 'introduction', 'formula', 'posttest', 'evaluation'];
   const count = state ? parameterOrder.filter(id => resolved(state.answers[id])).length : 0;
   const allParametersResolved = count === parameterOrder.length;
@@ -445,13 +445,13 @@ export function App() {
             window.scrollTo(0, 0);
           }}>Next</button>}</div></>}
         {state.stage === 'posttest' && (state.assessments.posttest.submitted
-          ? <AssessmentCompletion message="Your responses have been recorded." detail="What remains is a little questionnaire for you to fill out." action="Go to questionnaire" onContinue={() => go('evaluation')} />
+          ? <AssessmentCompletion message="Your responses have been recorded." detail="What remains is a little questionnaire for you to fill out." action="Go to evaluation" onContinue={() => go('evaluation')} />
           : state.posttestIntroPending
             ? <AssessmentCompletion message="You’ve completed the learning experience." action="Continue to the post-test" onContinue={() => setState(current => current ? { ...current, posttestIntroPending: false } : current)} />
             : <Assessment phase="posttest" progress={state.assessments.posttest}
               onProgressChange={progress => updateAssessment('posttest', progress)}
               onComplete={answers => completeAssessment('posttest', answers)} />)}
-        {state.stage === 'evaluation' && <Evaluation progress={state.evaluation} onChange={evaluation => setState(value => value ? { ...value, evaluation } : value)} onSubmit={async answers => { await api('evaluation', { answers }); setState(value => value ? { ...value, evaluation: { ...value.evaluation, page: 'done' } } : value); window.scrollTo(0, 0); }} />}
+        {state.stage === 'evaluation' && <Evaluation progress={state.evaluation} onChange={evaluation => setState(value => value ? { ...value, evaluation } : value)} onSubmit={async submission => { await api('evaluation', submission); setState(value => value ? { ...value, evaluation: { ...value.evaluation, page: 'done' } } : value); window.scrollTo(0, 0); }} />}
       </>}
     </main>
   </>;
