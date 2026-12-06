@@ -4,6 +4,8 @@ Updated 3 December 2026. This is the single place for outstanding work and obser
 
 ## Work queue
 
+- DATA-02: Make sure we don't log anything unneccessary like the session ID and that the evaluator feedback is included.
+
 ## Improvement notes from trying the application
 
 Add rough notes here whenever you try the application. Give each note a stable ID so it can be referenced in a request.
@@ -19,6 +21,9 @@ When asked to implement notes, read this file, the [activity specification](./ac
 Example request: "Implement UX-01 and UX-03 from open-items.md" or "Implement all ready improvement notes from open-items.md."
 
 ### Completed improvement notes
+
+- **TUTOR-01.** The live reactive tutor requires a nonblank hint for the selected control. Proactive assessments can still return `wait`. Mocked OpenAI responses verified both decisions and rejection of blank reactive hints.
+- **TUTOR-02.** Help for an untouched formula slider goes to the live tutor with the learner's draft and exploration history. The prompt asks the learner to move the slider and observe what changes. A hosted API test with a substitute tutor verified context forwarding, hint delivery, and live-call accounting. All 35 tests and the production build passed.
 
 - **EVAL-03: Qualitative questionnaire.** Added the six [qualitative questions](./qualitative_questions.md) after the UEQ-S ratings. The first five are mandatory, and **Submit and end participation** saves both sets of responses and shows the thank-you screen. TypeScript and one focused API test passed; the test covers both support conditions, validation, retry behavior, and export.
 

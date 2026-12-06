@@ -20,7 +20,12 @@ const mapping = [
 const snapshot = { stage: 'formula', phase: 'exploration', target: 'formula-scene', drafts: {}, outcomes: {}, parameters: {}, recentInteractions: [], elapsedMs: 100000, timeWithoutProgressMs: 100000 };
 const mock = (contexts: GuidanceContext[] = []): Providers => ({
   mode: 'live', evaluator: () => ({ async evaluate() { return { accepted: false, diagnostics: ['PRIVATE_DIAGNOSTIC'], feedback: 'What is moving?' }; } }),
-  tutor: () => ({ async assess(context) { contexts.push(context); return { decision: 'wait', target: context.target, message: '' }; } }),
+  tutor: () => ({ async assess(context, requested) {
+    contexts.push(context);
+    return requested
+      ? { decision: 'help', target: context.target, message: 'Move this slider and watch the lines. How does that compare with what you saw using the first slider?' }
+      : { decision: 'wait', target: context.target, message: '' };
+  } }),
 });
 async function fixture(storage: Storage, providers = mock(), cap = 2) {
   // Deliberately construct a fresh handler for EVERY request, as separate functions do.
@@ -66,11 +71,22 @@ test('Blobs adapter persists fresh-instance authentication, isolated overlapping
   ]);
   for (const response of responses) { assert.equal(response.status, 200); assert.equal((await response.text()).includes('PRIVATE_DIAGNOSTIC'), false); }
   await call('evaluate', r.token, { field: 'rho', text, revision: 2 }); // cached, free
-  await call('tutor', r.token, { requested: true, context: { ...snapshot, target: 'slider-rho' } }); // untouched slider, local/free
-  assert.equal((await blobStorage(options).get<any>('sessions', r.session.sessionId)).calls, 1);
-  await call('tutor', p.token, { requested: false, context: { ...snapshot, drafts: { cl: 'P answer' } } }); // wait uses last allowance
-  assert.equal(contexts[0].checkedAnswers[0].text, 'P answer');
-  assert.equal(JSON.stringify(contexts).includes('HYPERLINK'), false);
+  const help = await call('tutor', r.token, { requested: true, context: {
+    ...snapshot, target: 'slider-rho', drafts: { rho: 'Something about the lines' }, exploredControls: ['slider-cl'],
+  } });
+  assert.equal(help.status, 200);
+  assert.deepEqual(await help.json(), {
+    decision: 'help', target: 'slider-rho',
+    message: 'Move this slider and watch the lines. How does that compare with what you saw using the first slider?',
+  });
+  assert.deepEqual(contexts[0].exploredControls, ['slider-cl']);
+  assert.equal(contexts[0].drafts.rho, 'Something about the lines');
+  assert.equal((await blobStorage(options).get<any>('sessions', r.session.sessionId)).calls, 2);
+  const wait = await call('tutor', p.token, { requested: false, context: { ...snapshot, drafts: { cl: 'P answer' } } });
+  assert.equal(wait.status, 200);
+  assert.equal((await wait.json()).decision, 'wait');
+  assert.equal(contexts[1].checkedAnswers[0].text, 'P answer');
+  assert.equal(JSON.stringify(contexts[1]).includes('HYPERLINK'), false);
   const stored = await blobStorage(options).get<any>('sessions', p.session.sessionId);
   assert.equal(stored.calls, 2); assert.equal(stored.limitReached, true); assert.ok(stored.limitReachedAt);
   assert.equal(await blobStorage(options).get('sessions', p.token), null, 'raw bearer tokens are not lookup keys');

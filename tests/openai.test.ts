@@ -29,6 +29,8 @@ test('Responses requests use requested model, low reasoning, bounded outputs, st
     assert.equal('previous_response_id' in request, false);
   }
   assert.deepEqual(tutor.requests[0].text.format.schema.properties.target.enum, ['slider-rho']);
+  assert.deepEqual(tutor.requests[0].text.format.schema.properties.decision.enum, ['help']);
+  assert.match(tutor.requests[0].instructions, /move it and observe what changes/);
 });
 test('incomplete, malformed, out-of-scope and resolved-target replies are technical failures', async () => {
   for (const [value, status] of [[{ accepted: true, diagnostics: [] }, 'incomplete'], [{ accepted: 'yes', diagnostics: [] }, 'completed']] as const) {
@@ -36,8 +38,13 @@ test('incomplete, malformed, out-of-scope and resolved-target replies are techni
   }
   await assert.rejects(openAITutor(mock({ decision: 'help', target: 'slider-area', message: 'Look here' }).options).assess(context, true));
   await assert.rejects(openAITutor(mock({ decision: 'help', target: 'slider-rho', message: 'Look here' }).options).assess({ ...context, outcomes: { rho: 'accepted' } }, false));
-  const wait = await openAITutor(mock({ decision: 'wait', target: 'slider-rho', message: '' }).options).assess(context, false);
-  assert.equal(wait.decision, 'wait');
+});
+test('reactive guidance requires a nonblank hint while proactive assessments can wait', async () => {
+  const wait = mock({ decision: 'wait', target: 'slider-rho', message: '' });
+  await assert.rejects(openAITutor(wait.options).assess(context, true), /Invalid tutor result/);
+  await assert.rejects(openAITutor(mock({ decision: 'help', target: 'slider-rho', message: '   ' }).options).assess(context, true), /Invalid tutor result/);
+  assert.equal((await openAITutor(wait.options).assess({ ...context, condition: 'proactive' }, false)).decision, 'wait');
+  assert.deepEqual(wait.requests[1].text.format.schema.properties.decision.enum, ['help', 'wait']);
 });
 test('provider errors are not automatically retried', async () => {
   let calls = 0;

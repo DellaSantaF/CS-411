@@ -31,7 +31,7 @@ Validation covers authorization, stage/target/value/range checks, idempotency an
 
 AI_MODE=live activates the official SDK adapters; missing credentials fail startup. Without an explicit mode, development substitutes are used. Live mode never mixes in forced simulated outcomes; developer timing controls remain usable. The learner interface has no provider-mode banner; provider details remain on the developer page.
 
-Evaluator replies expose acceptance, short learner-facing clarification feedback, revision and mode; private diagnostics remain separate. Diagnostics and checked-answer history stay server-side and enter relevant tutor context. Guidance returns help/wait, target and message; it does not control progression. Treadmill context distinguishes selected settings from the observed run.
+Evaluator replies expose acceptance, short learner-facing clarification feedback, revision and mode; private diagnostics remain separate. Diagnostics and checked-answer history stay server-side and enter relevant tutor context. Live reactive guidance requires help with a nonblank message for the selected control. Proactive guidance can also return wait. Guidance includes a target and message; it does not control progression. Treadmill context distinguishes selected settings from the observed run.
 
 The reference is read at startup. Its older force-view section describes separate ball/airflow/spin controls absent from this website; excerpt selection excludes that section and states the actual four-control scene. Do not silently add those older controls.
 
@@ -42,7 +42,7 @@ The reference is read at startup. Its older force-view section describes separat
 - Requests use store=false, a 30-second timeout and zero automatic retries. No tools or full transcript are sent.
 - Tutor context: current task drafts/outcomes, eight recent interactions, four relevant checks, three prior hints, timing and thinking allowance.
 - Proactive scheduling: at most once per 45 seconds, changed context only; paused for hidden tabs and open guidance/requests. The server also enforces the interval.
-- Recent identical checks reuse their result. Default session cap: 200 attempted live calls, including failed calls and model wait decisions. Reservations and reached-limit flags persist in hosted Blobs before provider calls. Local throttles/cached checks/untouched-slider prompts are free. Study keys allow one participation and one allowance; this is not an account-wide money limit.
+- Recent identical checks reuse their result. Default session cap: 200 attempted live calls, including failed calls and model wait decisions. Reservations and reached-limit flags persist in hosted Blobs before provider calls. Local throttles and cached checks are free. Reactive requests about untouched sliders use the tutor and count toward the live allowance. Study keys allow one participation and one allowance; this is not an account-wide money limit.
 - Terminal logs contain token counts, not credentials or learner text. API keys and participant mapping/handout files are ignored by Git and blocked by the development file server.
 
 ## Sessions and review tools

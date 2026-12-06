@@ -432,10 +432,9 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
             if (Date.now() - session.lastProactive < 45_000) { await event(session, 'tutor_wait', { target: snapshot.target, details: 'local_throttle' }); return await reply(200, { decision: 'wait', target: snapshot.target, message: '' }); }
             session.lastProactive = Date.now();
           }
-          const untouched = requested && snapshot.target.startsWith('slider-') && !snapshot.exploredControls?.includes(snapshot.target);
-          const result = untouched ? { decision: 'help' as const, target: snapshot.target, message: 'Try moving this slider first and observe what changes in the scene. What do you notice at two different settings?' } : protectGuidance(await invoke(session, () => providers.tutor(() => session.settings).assess(snapshot, requested)), snapshot);
+          const result = protectGuidance(await invoke(session, () => providers.tutor(() => session.settings).assess(snapshot, requested)), snapshot);
           if (result.decision === 'help') { session.guidance.push({ target: result.target, message: result.message }); session.guidance = session.guidance.slice(-4); }
-          const guidanceDetails = [untouched ? 'local_untouched_control' : providers.mode,
+          const guidanceDetails = [providers.mode,
             result.decision === 'help' && typeof data.guidance_id === 'string' ? `guidance_id=${data.guidance_id}` : ''].filter(Boolean).join('; ');
           await event(session, `tutor_${result.decision}`, { target: result.target, text: result.message, details: guidanceDetails });
           return await reply(200, result);
