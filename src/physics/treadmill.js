@@ -15,7 +15,6 @@
     defaultBeltSpeed: 8,
     magnusGain: 12,
     contactDuration: 0.025,
-    pauseAfterSeparation: 0.025,
     integrationStep: 1 / 240,
   });
 
@@ -89,7 +88,7 @@
     }
     const separationTime = dropTime + c.contactDuration;
     return { beltSpeed, direction, magnusGain, liftCoefficient, omega, initialVx, initialVy,
-      contactX, dropTime, separationTime, pauseTime: separationTime + c.pauseAfterSeparation,
+      contactX, dropTime, separationTime, pauseTime: dropTime,
       duration: separationTime + ascent.at(-1).t, ascent };
   }
 

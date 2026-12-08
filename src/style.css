@@ -61,7 +61,7 @@ input:not([type=range]), select { font: inherit; color: #263c50; padding: 9px 11
 .answer-card textarea { min-height: 66px; }
 .answer-card[data-field=explanation] textarea { min-height: 140px; }
 .answer-card[data-field=prediction] textarea { min-height: 100px; }
-.answer-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.answer-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .answer-card .feedback { color: #52697b; font-size: 13px; }
 .example { background: #f6f2e9; border-left: 3px solid #b49c68; padding: 12px 14px; margin-top: 15px; }
 .example>span { font-size: 12px; color: #796640; font-weight: 600; }
@@ -137,6 +137,7 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 .developer-message { position: sticky; bottom: 15px; padding: 14px; background: #e4f0e9; border: 1px solid #aac4b5; border-radius: 7px; }
 .task .task-number { font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: #365e60; margin: 0 0 12px; }
 .task .task-prompt { color: #1e3544; font-size: 21px; line-height: 1.45; font-weight: 600; margin: 0 0 24px; }
+.task .task-guidance { margin: -12px 0 20px; color: #52646c; font-size: 15px; line-height: 1.5; }
 .exploration-invitation { padding-bottom: 18px; border-bottom: 1px solid #c5d8d2; color: #354f60; }
 .prediction-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
 .prediction-choices button { display: flex; align-items: center; flex-direction: column; gap: 4px; padding: 9px 5px; color: var(--primary); background: #edf3f9; border-color: #a9c0d3; font-weight: 500; }
@@ -222,6 +223,7 @@ h3 { font-size: 16px; font-weight: 600; margin: 0 0 9px; }
 .formula-result { white-space: nowrap; color: #28625b; }
 .formula-simulation .scene svg { border-radius: 9px; }
 .formula-explore { margin-top: 20px; }
+.formula-review>.formula-explore { margin: 0 0 14px; padding: 14px; border: 1px solid var(--border); border-radius: 7px; background: white; }
 .formula-explore h2 { margin: 0 0 8px; font-size: 18px; }
 .formula-explore p { font-size: 14px; margin: 0; line-height: 1.6; }
 .formula-review .parameter-controls { grid-template-columns: 1fr; margin-top: 0; gap: 10px; }

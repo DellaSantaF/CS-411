@@ -16,7 +16,7 @@ export const rubrics: Record<FieldId, string> = {
 
   rho: 'Require fluid/air density or an intuitive physical description of more or less air/fluid/particles in the same space. More lines, denser lines, line spacing or line count alone are visual observations and must be rejected unless linked to air/fluid quantity or density. Do not require a mathematical relationship to force.',
 
-  v: 'Require identifying translational speed/velocity of the ball or surrounding air relative to the ball. Lines/dashes moving faster alone are graphical observations and must be rejected unless linked to actual air or ball movement. Bare speed or velocity is ambiguous: ask "The speed of what exactly?" No exponent or force relationship is required.',
+  v: 'Accept translational speed of the ball, air speed, or speed of the surrounding air relative to the ball as sufficient descriptions. Do not require the phrase "relative to the ball" when the learner says air speed in this scene. Lines/dashes moving faster alone are graphical observations and must be rejected unless linked to actual air or ball movement. Bare "speed" or "velocity" is ambiguous; ask what is moving. If the learner describes spin rate, distinguish forward motion or air speed from rotation. No exponent or force relationship is required.',
 
   area: 'Require identifying physical cross-sectional area, ball/sphere size, radius, or diameter. A circle/image becoming bigger or occupying more screen space alone is a graphical observation and must be rejected unless linked to the physical ball size/area. No exact force relationship is required. The formal quantity is cross-sectional area, not total sphere surface area.',
 };

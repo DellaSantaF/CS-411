@@ -125,6 +125,7 @@ function SphereScene({ spinning = false }: { spinning?: boolean }) {
     {spinning
       ? <span className="assessment-sphere assessment-sphere-spinning"><span>↺</span></span>
       : <span className="assessment-sphere assessment-sphere-still" />}
+    <span className="assessment-motion-arrow">→</span>
   </div>;
 }
 
@@ -157,7 +158,7 @@ function QuestionContent({ task, draft, calculation, vector, onDraftChange, onCa
     </div>
     <div className="assessment-data-grid">
       <math>
-        <mi>k</mi><mo>=</mo><mn>8.99</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup>
+        <mi>k</mi><mo>=</mo><mn>9</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup>
         <mspace width="0.45em" />
         <mfrac className="assessment-math-unit">
           <mrow><mi mathvariant="normal">N</mi><mo>⋅</mo><msup><mi mathvariant="normal">m</mi><mn>2</mn></msup></mrow>
@@ -335,7 +336,7 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
     'Where is the force vector?',
     'Calculate the electric force.',
     'What does spin change?',
-    'What affects the spinning sphere?',
+    'What affects the force of the spinning sphere?',
     'Calculate the force due to spin.',
     'Keep the force constant.',
   ][task];
@@ -343,7 +344,7 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
     'A car has just crossed the line in front of a traffic light and is accelerating to the right. Place an arrow on the car to show the direction of the acceleration force.',
     'Two point charges interact in air. Use Coulomb’s law and the provided values to calculate the magnitude of the electric force. Enter a number; an estimate is okay. Show your setup for partial credit.',
     'Imagine two identical spheres moving from left to right through still air at the same speed. Sphere A does not spin. Sphere B spins counterclockwise when viewed from the front. How does sphere B behave differently, and why?',
-    'List the quantities in the Magnus force equation that you think affect the force on a spinning sphere moving through air. Use words, symbols, or both.',
+    'Which variables or parameters do you think affect the force on a spinning sphere moving through air? Use words, symbols, or both.',
     'A ball moves through air. Use the values below to calculate the magnitude of the force acting on it due to its spin. Some of the values may not be needed. Show your setup for partial credit.',
     'An experiment measures a force on an object moving through a fluid. In Trial B, the fluid density is four times that in Trial A. The object is unchanged, and speed is the only other factor that changes. By what factor must the speed in Trial B be multiplied to keep the measured force the same? Explain your reasoning. If you think there is not enough information, say what is missing.',
   ][task];

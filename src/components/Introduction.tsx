@@ -9,7 +9,7 @@ export function Introduction({ onContinue }: { onContinue(): void }) {
       <circle cx="345" cy="137" r="40" fill="#c5ca74" stroke="#858b48" /><path d="M312 117Q345 150 378 117M312 157Q345 124 378 157" fill="none" stroke="#f8f8dc" strokeWidth="2" />
       <path d="M345 88A49 49 0 0 0 296 137" stroke="#34766e" fill="none" strokeWidth="2" markerEnd="url(#intro-head)" />
       <path d="M345 137V48" stroke="#34766e" strokeWidth="4" markerEnd="url(#intro-head)" />
-      <g fill="#506a7b" fontSize="14"><text x="32" y="245">← Airflow</text><text x="269" y="43">Lower pressure</text><text x="270" y="243">Higher pressure</text><text x="489" y="61">Deflecting force</text></g>
+      <g fill="#506a7b" fontSize="14"><text x="610" y="245">← Airflow</text><text x="269" y="43">Lower pressure</text><text x="270" y="243">Higher pressure</text><text x="350" y="100" paintOrder="stroke" stroke="#f4f7f6" strokeWidth="4" strokeLinejoin="round">Deflecting force</text></g>
     </svg>
     <div className="concept-chain"><span>Spin</span><span aria-hidden="true">→</span><span>Pressure difference</span><span aria-hidden="true">→</span><span>Deflecting force</span></div>
     <div className="sports-example"><h3>Example: a tennis shot with backspin</h3><p>A tennis ball travelling right with counterclockwise backspin, as seen from the side, experiences an upward Magnus force. In the illustration, the ball is held in view and the relative airflow moves left. This upward force changes the path that gravity alone would produce.</p></div>

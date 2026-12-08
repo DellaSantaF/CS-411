@@ -62,7 +62,7 @@ After entering a key, open **http://127.0.0.1:5173/developer** in the **same tab
 
 Save settings and use **Return to activity**. An already-open tutor bubble stays open until dismissed; changing the tutor's next outcome does not close it.
 
-The default proactive scheduler considers a compact snapshot at most once per 45 seconds, only while the activity is visible, relevant context has changed, and no bubble/request is open. It does not evaluate drafts for completion. In live mode the guidance model decides help/wait; development mode uses the contextual substitute.
+The proactive scheduler considers a compact snapshot only while the activity is visible, relevant context has changed, and no bubble/request is open. In live mode it waits at least 60 seconds between assessments, never offers guidance for the Task 1 path-direction prediction, and can target the unfinished treadmill explanation. Development mode retains its 45-second interval and contextual substitute.
 
 ## Issue participant keys
 

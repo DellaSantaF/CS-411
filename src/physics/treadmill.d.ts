@@ -8,6 +8,6 @@ export interface BallState { t: number; x: number; y: number; angle: number; spi
 export const configuration: Readonly<{ gravity: number; releaseHeight: number; radius: number; mass: number;
   airDensity: number; restitution: number; referenceLiftCoefficient: number; minimumBeltSpeed: number;
   maximumBeltSpeed: number; defaultBeltSpeed: number; magnusGain: number; contactDuration: number;
-  pauseAfterSeparation: number; integrationStep: number }>;
+  integrationStep: number }>;
 export function buildRun(options?: { beltSpeed?: number; direction?: number; magnusGain?: number; step?: number }): Run;
 export function sample(run: Run, time: number): BallState;

@@ -41,7 +41,7 @@ The reference is read at startup. Its older force-view section describes separat
 - Evaluator output cap: 800 tokens; tutor: 1,000, including reasoning. Tutor instructions request at most 45 words.
 - Requests use store=false, a 30-second timeout and zero automatic retries. No tools or full transcript are sent.
 - Tutor context: current task drafts/outcomes, eight recent interactions, four relevant checks, three prior hints, timing and thinking allowance.
-- Proactive scheduling: at most once per 45 seconds, changed context only; paused for hidden tabs and open guidance/requests. The server also enforces the interval.
+- Proactive scheduling: live mode waits at least 60 seconds between assessments; development mode retains the 45-second interval. Scheduling requires changed context and pauses for hidden tabs and open guidance/requests. The live server enforces its interval.
 - Recent identical checks reuse their result. Default session cap: 200 attempted live calls, including failed calls and model wait decisions. Reservations and reached-limit flags persist in hosted Blobs before provider calls. Local throttles and cached checks are free. Reactive requests about untouched sliders use the tutor and count toward the live allowance. Study keys allow one participation and one allowance; this is not an account-wide money limit.
 - Terminal logs contain token counts, not credentials or learner text. API keys and participant mapping/handout files are ignored by Git and blocked by the development file server.
 
@@ -126,6 +126,12 @@ TREAD-02 follow-up: removed the visible controls title and renamed the two label
 Proactive tutor requests now require at least two seconds without text input/key activity and no active IME composition before preparation starts; pending answer checks also defer proactive preparation. The existing five-second scheduler and 45-second request interval still apply. The activity main element is inert during preparation; returned help transitions to the existing native modal input lock until dismissal. Wait/error releases input, and focus returns to the previous control. This prevents drafts changing between the proactive context snapshot and display.
 
 ContextHelp displays Preparing guidance to the left of the reactive button, animates its circular border, and highlights the target container with an AI-colored outline. Proactive status sits beside the target heading; scene targets also have anchors. Guidance dialogs use a static matching gradient border. Reduced-motion preferences disable border movement. The repeated reactive wording in AI-03 was interpreted as proactive for the title-adjacent status.
+
+## Live tutor follow-up - 8 December 2026
+
+Live proactive guidance now waits at least 60 seconds between assessments and does not target the Task 1 path-direction prediction. During treadmill exploration, the tutor may target the unfinished written explanation; reactive live sessions can request help directly from that input. The tutor is instructed to use the current draft as primary evidence and provide a focused comparison hint when the explanation reverses path direction or confuses it with spin direction. Live formula evaluation accepts “air speed” for velocity and gives field-specific corrective feedback. Development substitutes remain unchanged.
+
+While a proactive request is in flight, the status reads “Considering whether guidance would help…”. A model `wait` response clears that status without opening a hint; this is a deliberate decision to let the learner continue thinking, not a cancelled request.
 
 Validation: production build (TypeScript and Vite) and editor diagnostics passed. Testing was kept minimal at the user's request; no test suite, browser interactions or live AI calls were run.
 ## FORMULA-01 through FORMULA-04 - 3 December 2026

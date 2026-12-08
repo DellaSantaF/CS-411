@@ -29,7 +29,7 @@ export const assessmentRubric = [
     ],
   },
   {
-    title: 'What affects the spinning sphere?',
+    title: 'What affects the force of the spinning sphere?',
     maxPoints: 4,
     criteria: [
       'Award 1 point for each distinct relevant quantity: spin/rotation (or lift coefficient), fluid density, relative speed, and sphere size/cross-sectional area.',

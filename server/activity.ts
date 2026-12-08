@@ -7,7 +7,7 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-import { controlTargets, fields, helpTargets, targetField } from '../src/shared/contracts.ts';
+import { controlTargets, fields, helpTargets, liveProactiveGuidanceIntervalMs, targetField } from '../src/shared/contracts.ts';
 import { assessmentMaxPoints, assessmentTotalPoints, isAssessmentPhase } from '../src/shared/assessment-rubric.ts';
 import { qualitativeMaxLength, qualitativeQuestions, requiredQualitativeCount } from '../src/shared/questionnaire.ts';
 import { parameters as parameterDefinitions } from '../src/physics/formula.ts';
@@ -427,9 +427,17 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
           if (!requested && session.info.condition !== 'proactive') throw new HttpError(403, 'Automatic guidance is unavailable in this condition.');
           const snapshot = context(data, session);
           session.stage = snapshot.stage;
-          if (requested && !controlTargets.includes(snapshot.target as typeof controlTargets[number])) throw new HttpError(400, 'Choose an interactive control for guidance.');
+          if (!requested && providers.mode === 'live' && snapshot.stage === 'treadmill' && snapshot.phase === 'prediction') {
+            await event(session, 'tutor_wait', { target: snapshot.target, details: 'prediction_guidance_disabled' });
+            return await reply(200, { decision: 'wait', target: snapshot.target, message: '' });
+          }
+          const liveExplanationHelp = providers.mode === 'live' && snapshot.stage === 'treadmill'
+            && snapshot.phase === 'exploration' && snapshot.target === 'explanation';
+          if (requested && !controlTargets.includes(snapshot.target as typeof controlTargets[number]) && !liveExplanationHelp) {
+            throw new HttpError(400, 'Choose an interactive control or the current written explanation for guidance.');
+          }
           if (providers.mode === 'live' && !requested) {
-            if (Date.now() - session.lastProactive < 45_000) { await event(session, 'tutor_wait', { target: snapshot.target, details: 'local_throttle' }); return await reply(200, { decision: 'wait', target: snapshot.target, message: '' }); }
+            if (Date.now() - session.lastProactive < liveProactiveGuidanceIntervalMs) { await event(session, 'tutor_wait', { target: snapshot.target, details: 'local_throttle' }); return await reply(200, { decision: 'wait', target: snapshot.target, message: '' }); }
             session.lastProactive = Date.now();
           }
           const result = protectGuidance(await invoke(session, () => providers.tutor(() => session.settings).assess(snapshot, requested)), snapshot);

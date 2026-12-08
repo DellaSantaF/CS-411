@@ -57,6 +57,7 @@ body:has(.assessment-page) { background: var(--assessment-paper); }
 .assessment-sphere-scene { position: relative; display: flex; align-items: center; justify-content: center; height: 125px; margin: 8px 0; overflow: hidden; background: #fffef9; }
 .assessment-airflow { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(5, 1fr); place-items: center; color: #377eae; font: 16px monospace; }
 .assessment-sphere { position: relative; display: grid; place-items: center; width: 70px; height: 70px; border-radius: 50%; background: var(--assessment-orange); box-shadow: inset -10px -8px 0 rgba(23, 35, 33, .13); }
+.assessment-motion-arrow { position: absolute; left: calc(50% + 30px); z-index: 1; color: var(--assessment-ink); font-size: 30px; font-weight: 700; line-height: 1; }
 .assessment-sphere::after { position: absolute; inset: 14px; border: 2px solid rgba(242, 239, 232, .8); border-left-color: transparent; border-radius: 50%; content: ''; transform: rotate(-35deg); }
 .assessment-sphere-still::after { opacity: .35; }
 .assessment-sphere-spinning span { position: relative; z-index: 1; color: var(--assessment-paper); font-size: 30px; line-height: 1; }

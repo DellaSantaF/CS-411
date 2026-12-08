@@ -102,9 +102,9 @@ free substitutes instead.
 - Both roles use low reasoning, `store: false`, no tools, no full transcript,
   a 30-second timeout and **zero automatic retries**. `store: false` disables
   response storage; it is not a claim of zero provider retention.
-- Identical repeated checks reuse the recent server-side answer result. Proactive
-  requests remain at most once per 45 seconds and pause for hidden tabs or an
-  open hint. The LLM decides when assistance is appropriate.
+- Identical repeated checks reuse the recent server-side answer result. Live
+  proactive requests wait at least 60 seconds between assessments and pause for
+  hidden tabs or an open hint. The LLM decides when assistance is appropriate.
 - The server permits at most **200 attempted AI calls per session**, including
   failures and proactive wait results. This is a request cap, not a money limit:
   input length and actual model usage affect cost. New key entries create a fresh session allowance. Local Node restarts reset memory-only records; hosted Blobs reservations survive function restarts and redeploys. The standalone check script has its own fixed

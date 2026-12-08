@@ -37,6 +37,18 @@ test('all permitted treadmill speeds curve continuously, mirror, and stay within
     assert.equal(sample(right, right.separationTime).spinFraction, 1);
   }
 });
+test('the first prediction pauses at first contact, before the ball bounces or spins', () => {
+  for (const direction of [-1, 1]) {
+    const run = buildRun({ direction });
+    const paused = sample(run, run.pauseTime);
+    assert.equal(run.pauseTime, run.dropTime);
+    assert.equal(paused.phase, 'contact');
+    assert.equal(paused.y, configuration.radius);
+    assert.equal(paused.spinFraction, 0);
+    assert.equal(paused.compression, 0);
+    assert.equal(Math.abs(paused.x), 0);
+  }
+});
 test('the formula is exact, including squared velocity, and all corner combinations remain usable', () => {
   const base = initialParameters();
   assert.equal(magnusForce(base), base.cl * .5 * base.rho * base.v ** 2 * base.area);

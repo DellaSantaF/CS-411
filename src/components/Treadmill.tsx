@@ -24,7 +24,7 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
   const [confirmations, setConfirmations] = useState(acknowledged.current);
   const [playing, setPlaying] = useState(false);
   const [explored, setExplored] = useState(props.initialPhase === 'exploration');
-  const [status, setStatus] = useState(props.initialPhase === 'prediction' ? 'Paused just after contact' : props.initialPhase === 'exploration' ? 'Stopped at the highest point' : 'Ready to drop');
+  const [status, setStatus] = useState(props.initialPhase === 'prediction' ? 'Paused at contact' : props.initialPhase === 'exploration' ? 'Stopped at the highest point' : 'Ready to drop');
   useImperativeHandle(ref, () => ({ drop: () => actions.current.drop(), reveal: () => actions.current.reveal() }), []);
   function confirm(target: 'ball' | 'belt') {
     acknowledged.current = { ...acknowledged.current, [target]: true };
@@ -55,14 +55,14 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
       }
     }
     drawPrevious(latest.current.previousRun ? buildRun(latest.current.previousRun) : null);
-    function drawBall(node: SVGElement, state: BallState) {
+    function drawBall(node: SVGElement, state: BallState, showSpinIndicator = false) {
       const point = toScreen(state);
       node.setAttribute('transform', `translate(${point.x} ${point.y})`);
       const revolutions = run.beltSpeed * display.beltPixelsPerMetre / (2 * Math.PI * display.ballRadius);
       const angle = -run.direction * (state.angle / run.omega) * revolutions * 360;
       const compression = state.compression * display.maximumCompression;
       node.querySelector('[data-body]')!.setAttribute('transform', `translate(0 ${display.ballRadius * compression}) scale(${1 + compression} ${1 - compression}) rotate(${angle})`);
-      node.querySelector('[data-spin]')!.setAttribute('opacity', String(state.spinFraction));
+      node.querySelector('[data-spin]')!.setAttribute('opacity', String(showSpinIndicator ? 1 : state.spinFraction));
       node.querySelector('[data-spin]')!.setAttribute('transform', `scale(1 ${run.direction})`);
     }
     function drawPath() {
@@ -102,17 +102,18 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
       if (mode === 'drop') {
         clock += delta * display.playbackRate;
         if (clock >= run.pauseTime) {
-          if (repeated) { mode = 'ascent'; setStatus('Rising'); }
+          if (repeated) { mode = 'ascent'; setStatus('Completing contact'); }
           else {
-            mode = 'prediction'; clock = run.pauseTime; setPlaying(false); setStatus('Paused just after contact');
+            mode = 'prediction'; clock = run.pauseTime; setPlaying(false); setStatus('Paused at contact');
             element('pause-badge').setAttribute('visibility', 'visible'); latest.current.onPrediction();
           }
         }
       } else if (mode === 'replay') {
         replayClock += delta * display.playbackRate;
-        if (replayClock >= run.pauseTime) { mode = 'ascent'; clock = replayClock; ghost.setAttribute('visibility', 'hidden'); setStatus('Rising'); }
+        if (replayClock >= run.separationTime) { mode = 'ascent'; clock = replayClock; ghost.setAttribute('visibility', 'hidden'); setStatus('Rising'); }
         else drawBall(ghost, sample(run, replayClock));
       } else if (mode === 'ascent') {
+        if (clock < run.separationTime && clock + delta * display.playbackRate >= run.separationTime) setStatus('Rising');
         clock += delta * display.playbackRate;
         if (clock >= run.duration) {
           mode = 'exploration'; clock = run.duration; setPlaying(false); setExplored(true); setStatus('Stopped at the highest point'); latest.current.onFinished();
@@ -121,7 +122,7 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
       const after = previousMode === 'replay' ? replayClock : clock;
       beltOffset = (beltOffset + (active ? Math.max(0, after - before) : 0) * display.beltPixelsPerMetre * run.beltSpeed * run.direction) % 48;
       element('belt-texture').setAttribute('transform', `translate(${beltOffset} 0)`);
-      drawBall(ball, sample(run, clock)); drawPath();
+      drawBall(ball, sample(run, clock), mode === 'prediction'); drawPath();
       frameId = requestAnimationFrame(frame);
     }
     frameId = requestAnimationFrame(frame);
@@ -150,7 +151,7 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
         </g>
         <g id="ball"><g data-body=""><use href="#sphere-shape" /></g><g data-spin=""><use href="#spin-shape" /></g></g>
         <g id="ghost" opacity=".27" visibility="hidden"><g data-body=""><use href="#sphere-shape" /></g><g data-spin=""><use href="#spin-shape" /></g></g>
-        <g id="pause-badge" transform="translate(0 60)" visibility="hidden"><rect x="22" y="22" width="191" height="36" rx="7" fill="#eee5d0" /><path d="M38 33V47M44 33V47" stroke="#78633c" strokeWidth="3" /><text x="57" y="45" fill="#655536" fontSize="14">Paused · prediction</text></g>
+        <g id="pause-badge" transform="translate(0 60)" visibility="hidden"><rect x="22" y="22" width="191" height="36" rx="7" fill="#eee5d0" /><path d="M38 33V47M44 33V47" stroke="#78633c" strokeWidth="3" /><text x="57" y="45" fill="#655536" fontSize="14">Paused · make prediction</text></g>
       </svg>
       {!confirmations.ball && <div className="scene-callout ball-callout"><p>This is a tennis ball.</p><button onClick={() => confirm('ball')} aria-label="Close tennis ball description" className="quiet close-popup" title="Close">×</button></div>}
       {!confirmations.belt && <div className="scene-callout belt-callout"><p>This is a running treadmill.</p><button onClick={() => confirm('belt')} aria-label="Close treadmill description" className="quiet close-popup" title="Close">×</button></div>}

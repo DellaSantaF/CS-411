@@ -11,6 +11,7 @@ export interface AssessmentProgress {
   currentTask: number; answers: string[]; draft: string; calculation: string; vector: VectorCoordinates | null; submitted: boolean;
 }
 export type TreadmillPhase = 'setup' | 'prediction' | 'exploration';
+export const liveProactiveGuidanceIntervalMs = 60_000;
 export const controlTargets = ['treadmill-direction', 'treadmill-speed', 'slider-cl', 'slider-rho', 'slider-v', 'slider-area'] as const;
 export type ControlTarget = typeof controlTargets[number];
 export const helpTargets = [...fields, ...controlTargets, 'treadmill-scene', 'formula-scene', 'introduction'] as const;

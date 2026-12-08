@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { openAIEvaluator, openAITutor } from '../server/ai/openai.ts';
 import { physicsExcerpts } from '../server/ai/physics.ts';
 import { providersFromEnvironment } from '../server/ai/providers.ts';
+import { protectGuidance } from '../server/ai/guidance.ts';
 import type { GuidanceContext } from '../server/ai/contracts.ts';
 
 const context: GuidanceContext = { stage: 'formula', phase: 'exploration', target: 'slider-rho', drafts: { rho: 'I am unsure' }, outcomes: {}, parameters: { cl: .3, rho: 1.2, v: 8, area: .03 }, recentInteractions: [], elapsedMs: 60000, timeWithoutProgressMs: 60000, priorGuidance: [], checkedAnswers: [], condition: 'reactive', thinkingTime: 'balanced' };
@@ -31,6 +32,32 @@ test('Responses requests use requested model, low reasoning, bounded outputs, st
   assert.deepEqual(tutor.requests[0].text.format.schema.properties.target.enum, ['slider-rho']);
   assert.deepEqual(tutor.requests[0].text.format.schema.properties.decision.enum, ['help']);
   assert.match(tutor.requests[0].instructions, /move it and observe what changes/);
+});
+test('live tutor targets the unfinished treadmill explanation and prioritizes its draft', async () => {
+  const draft = 'The path bends in the same direction as the treadmill.';
+  const request = mock({ decision: 'help', target: 'explanation', message: 'Compare the path with the treadmill direction. Which way does it bend?' });
+  const treadmillContext: GuidanceContext = { ...context, stage: 'treadmill', phase: 'exploration', target: 'explanation',
+    drafts: { explanation: draft }, outcomes: { explanation: 'editable' }, condition: 'proactive' };
+  await openAITutor(request.options).assess(treadmillContext, false);
+  const body = JSON.parse(request.requests[0].input);
+  assert.ok(request.requests[0].text.format.schema.properties.target.enum.includes('explanation'));
+  assert.equal(body.context.drafts.explanation, draft);
+  assert.match(request.requests[0].instructions, /unfinished draft for the selected target as primary evidence/);
+  assert.match(request.requests[0].instructions, /reverses the path-versus-treadmill direction/);
+});
+test('live velocity rubric accepts air speed and guidance cannot reveal it for an unresolved slider', async () => {
+  const request = mock({ accepted: true, diagnostics: [] });
+  await openAIEvaluator(request.options).evaluate({ field: 'v', text: 'air speed', revision: 1 });
+  const body = JSON.parse(request.requests[0].input);
+  assert.equal(body.field, 'v');
+  assert.match(body.rubric, /air speed/);
+  assert.match(request.requests[0].instructions, /air speed is an accepted answer/);
+  assert.match(request.requests[0].instructions, /distinguish forward motion or air speed from rotation/);
+
+  const result = protectGuidance({ decision: 'help', target: 'slider-v', message: 'Think about air speed.' }, {
+    ...context, target: 'slider-v', outcomes: { v: 'editable' },
+  });
+  assert.notEqual(result.message, 'Think about air speed.');
 });
 test('incomplete, malformed, out-of-scope and resolved-target replies are technical failures', async () => {
   for (const [value, status] of [[{ accepted: true, diagnostics: [] }, 'incomplete'], [{ accepted: 'yes', diagnostics: [] }, 'completed']] as const) {
