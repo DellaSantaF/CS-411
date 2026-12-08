@@ -3,12 +3,16 @@ import type { CSSProperties, ReactNode } from 'react';
 import { buildRun, configuration, sample } from '../physics/treadmill.js';
 import type { BallState, Run } from '../physics/treadmill.js';
 import type { TreadmillPhase } from '../shared/contracts.ts';
+import { Slider } from './Slider.tsx';
 
 type Belt = { beltSpeed: number; direction: number };
 export interface TreadmillPlayer { drop(): void; reveal(): void }
 interface Props {
   initialPhase: TreadmillPhase; lastRun: Belt; previousRun: Belt | null; belt: Belt; sceneHelp: ReactNode; directionHelp: ReactNode; speedHelp: ReactNode;
-  onBelt(value: Belt): void; onRun(value: Belt): void; onReady(): void;
+  onBelt(value: Belt, control: 'treadmill-direction' | 'treadmill-speed'): void;
+  onSpeedCommit(speed: number): void;
+  onRun(value: Belt, repeated: boolean): void;
+  onReady(): void;
   onPrediction(): void; onFinished(): void;
 }
 const display = { originX: 380, beltY: 430, pixelsPerMetre: 76, horizontalGain: 2.5,
@@ -80,7 +84,7 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
       setPlaying(true); setStatus('Dropping');
       element('pause-badge').setAttribute('visibility', 'hidden'); ghost.setAttribute('visibility', 'hidden');
       element('trajectory').setAttribute('d', ''); element('drop-path').setAttribute('d', '');
-      latest.current.onRun({ beltSpeed: run.beltSpeed, direction: run.direction });
+      latest.current.onRun({ beltSpeed: run.beltSpeed, direction: run.direction }, again);
     }
     actions.current = {
       drop() { if (mode === 'setup' && acknowledged.current.ball && acknowledged.current.belt) start(false); },
@@ -153,12 +157,12 @@ export const Treadmill = forwardRef<TreadmillPlayer, Props>(function Treadmill(p
         <g id="ghost" opacity=".27" visibility="hidden"><g data-body=""><use href="#sphere-shape" /></g><g data-spin=""><use href="#spin-shape" /></g></g>
         <g id="pause-badge" transform="translate(0 60)" visibility="hidden"><rect x="22" y="22" width="191" height="36" rx="7" fill="#eee5d0" /><path d="M38 33V47M44 33V47" stroke="#78633c" strokeWidth="3" /><text x="57" y="45" fill="#655536" fontSize="14">Paused · make prediction</text></g>
       </svg>
-      {!confirmations.ball && <div className="scene-callout ball-callout"><p>This is a tennis ball.</p><button onClick={() => confirm('ball')} aria-label="Close tennis ball description" className="quiet close-popup" title="Close">×</button></div>}
-      {!confirmations.belt && <div className="scene-callout belt-callout"><p>This is a running treadmill.</p><button onClick={() => confirm('belt')} aria-label="Close treadmill description" className="quiet close-popup" title="Close">×</button></div>}
+      {!confirmations.ball && <div className="scene-callout ball-callout"><p>This is a tennis ball.</p><button data-research-button="close-ball-description" onClick={() => confirm('ball')} aria-label="Close tennis ball description" className="quiet close-popup" title="Close">×</button></div>}
+      {!confirmations.belt && <div className="scene-callout belt-callout"><p>This is a running treadmill.</p><button data-research-button="close-treadmill-description" onClick={() => confirm('belt')} aria-label="Close treadmill description" className="quiet close-popup" title="Close">×</button></div>}
     </div><span className="simulation-announcement" role="status">{status}</span>
     {explored && <section className="controls" aria-label="Treadmill Controls"><div className="control-grid">
-      <div className="treadmill-control"><div className="control-heading"><span className="control-label" id="direction-label">Treadmill direction</span>{props.directionHelp}</div><div className="direction-toggle" data-direction={props.belt.direction} role="group" aria-labelledby="direction-label"><span className="direction-thumb" aria-hidden="true" /><button disabled={playing} aria-pressed={props.belt.direction === -1} onClick={() => props.onBelt({ ...props.belt, direction: -1 })}>← Left</button><button disabled={playing} aria-pressed={props.belt.direction === 1} onClick={() => props.onBelt({ ...props.belt, direction: 1 })}>Right →</button></div></div>
-      <div className="treadmill-control"><div className="control-heading"><label htmlFor="belt-speed">Treadmill speed</label>{props.speedHelp}</div><output className="belt-speed-output">{props.belt.beltSpeed.toFixed(1)} m/s</output><input id="belt-speed" disabled={playing} type="range" min="6" max="10" step="0.5" value={props.belt.beltSpeed} aria-valuetext={`${props.belt.beltSpeed} metres per second`} onChange={e => props.onBelt({ ...props.belt, beltSpeed: Number(e.target.value) })} /><div className="range-labels"><span>6 m/s</span><span>10 m/s</span></div></div>
+      <div className="treadmill-control"><div className="control-heading"><span className="control-label" id="direction-label">Treadmill direction</span>{props.directionHelp}</div><div className="direction-toggle" data-direction={props.belt.direction} role="group" aria-labelledby="direction-label"><span className="direction-thumb" aria-hidden="true" /><button disabled={playing} aria-pressed={props.belt.direction === -1} onClick={() => props.onBelt({ ...props.belt, direction: -1 }, 'treadmill-direction')}>← Left</button><button disabled={playing} aria-pressed={props.belt.direction === 1} onClick={() => props.onBelt({ ...props.belt, direction: 1 }, 'treadmill-direction')}>Right →</button></div></div>
+      <div className="treadmill-control"><div className="control-heading"><label htmlFor="belt-speed">Treadmill speed</label>{props.speedHelp}</div><output className="belt-speed-output">{props.belt.beltSpeed.toFixed(1)} m/s</output><Slider id="belt-speed" disabled={playing} min="6" max="10" step="0.5" value={props.belt.beltSpeed} aria-valuetext={`${props.belt.beltSpeed} metres per second`} onCommit={props.onSpeedCommit} onChange={beltSpeed => props.onBelt({ ...props.belt, beltSpeed }, 'treadmill-speed')} /><div className="range-labels"><span>6 m/s</span><span>10 m/s</span></div></div>
     </div><p className="next-run-note">Changes apply to the next run.</p></section>}
   </div></div>;
 });

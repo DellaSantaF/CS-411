@@ -13,6 +13,6 @@ export function Introduction({ onContinue }: { onContinue(): void }) {
     </svg>
     <div className="concept-chain"><span>Spin</span><span aria-hidden="true">→</span><span>Pressure difference</span><span aria-hidden="true">→</span><span>Deflecting force</span></div>
     <div className="sports-example"><h3>Example: a tennis shot with backspin</h3><p>A tennis ball travelling right with counterclockwise backspin, as seen from the side, experiences an upward Magnus force. In the illustration, the ball is held in view and the relative airflow moves left. This upward force changes the path that gravity alone would produce.</p></div>
-    <button className="flow-action" onClick={onContinue}>Continue</button>
+    <button className="flow-action" data-research-button="continue-to-formula" onClick={onContinue}>Continue</button>
   </section>;
 }

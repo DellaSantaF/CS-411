@@ -5,7 +5,7 @@ import { providersFromEnvironment } from '../../server/ai/providers.ts';
 
 export default async (request: Request) => {
   try {
-    const handler = await createActivityHandler({ storage: blobStorage(), loadLocalMapping: false, developerEnabled: false,
+    const handler = await createActivityHandler({ storage: blobStorage(), developerEnabled: false,
       providers: await providersFromEnvironment(resolve('magnus_effect_physics_reference.md')) });
     const url = new URL(request.url);
     if (url.pathname.startsWith('/.netlify/functions/api/')) {

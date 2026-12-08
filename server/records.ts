@@ -1,6 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { SessionInfo } from '../src/shared/contracts.ts';
 import type { Storage } from './storage.ts';
+import type { ResearchEventRow } from '../src/shared/research-csv.ts';
+import { ueqColumns, qualitativeColumns } from '../src/shared/research-csv.ts';
 
 export type Participant = { key: string; condition: SessionInfo['condition'] };
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -36,16 +38,42 @@ export async function importParticipants(storage: Storage, incoming: Participant
 export type Event = {
   event_id: string; participant_key: string; session_id: string; condition: string;
   server_time: string; event_type: string; stage: string; target?: string; text?: string;
-  value?: string; result?: string; duration_ms?: number; details?: string;
+  value?: string; result?: string; duration_ms?: number; details?: string; sequence?: number;
 };
-export const sessionColumns = ['participant_key', 'session_id', 'condition', 'started_at', 'stage', 'pretest_submitted', 'posttest_submitted', 'completed', 'ai_calls_used', 'ai_call_limit', 'ai_limit_reached', 'ai_limit_reached_at', 'attempt_ended', 'technical_error'];
-export const eventColumns = ['event_id', 'participant_key', 'session_id', 'condition', 'server_time', 'event_type', 'stage', 'target', 'text', 'value', 'result', 'duration_ms', 'details'];
-export function csv(columns: string[], rows: Record<string, unknown>[]) {
-  const cell = (value: unknown) => {
-    let text = String(value ?? '');
-    // Apply to every cell: leading whitespace/control characters cannot disguise formulas.
-    if (/^[\s\u0000-\u001f]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text)) text = "'" + text;
-    return '"' + text.replaceAll('"', '""') + '"';
+
+const researchEventTypes = new Set([
+  'session_started', 'session_ended', 'tab_focus_lost', 'tab_focus_gained', 'stage_entered',
+  'assessment_answer', 'assessment_submitted', 'button_clicked',
+  'prediction_selected', 'exploration_change', 'slider_released', 'treadmill_run', 'learning_outcome', 'example_revealed',
+  'evaluator_feedback', 'guidance_considered', 'guidance_displayed', 'guidance_dismissed',
+  'evaluation_submitted', 'evaluation_answer', 'qualitative_answer',
+]);
+
+export function researchEventRows(events: Event[]): ResearchEventRow[] {
+  const legacyGuidance = new Map(events.filter(event => event.event_type === 'tutor_help' && event.details?.includes('guidance_id='))
+    .map(event => [event.details!.split('guidance_id=')[1], event.text ?? '']));
+  return events.filter(event => researchEventTypes.has(event.event_type)
+    && (event.event_type !== 'exploration_change' || event.target === 'treadmill-direction'))
+    .sort((a, b) => a.server_time.localeCompare(b.server_time) || (a.sequence ?? 0) - (b.sequence ?? 0))
+    .map(event => {
+      const { participant_key, condition, server_time, event_type, target = '' } = event;
+      let value = event.value ?? event.text ?? event.result ?? '';
+      if (event_type === 'guidance_displayed') {
+        value = JSON.stringify({ guidance_id: event.value, message: event.text ?? legacyGuidance.get(event.value ?? '') ?? '' });
+      } else if (event_type === 'guidance_dismissed') {
+        value = JSON.stringify({ guidance_id: event.value, reason: event.result, duration_ms: event.duration_ms });
+      } else if (event_type === 'learning_outcome' || event_type === 'example_revealed') {
+        value = JSON.stringify({ outcome: event.result, duration_ms: event.duration_ms, message: event.text });
+      }
+      return { participant_key, condition, server_time, event_type, stage: event_type === 'session_started' ? '' : event.stage, target, value };
+    });
+}
+
+export function questionnaireColumns(events: Event[]) {
+  const answers = new Map(events.filter(event => ['evaluation_answer', 'qualitative_answer'].includes(event.event_type))
+    .map(event => [event.target, event.value ?? event.text]));
+  return {
+    ...Object.fromEntries(ueqColumns.map((column, index) => [column, answers.get(`item_${index + 1}`)])),
+    ...Object.fromEntries(qualitativeColumns.map((column, index) => [column, answers.get(`q${index + 1}`)])),
   };
-  return '\uFEFF' + [columns.map(cell).join(','), ...rows.map(row => columns.map(c => cell(row[c])).join(','))].join('\r\n') + '\r\n';
 }

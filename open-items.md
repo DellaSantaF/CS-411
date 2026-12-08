@@ -4,8 +4,6 @@ Updated 3 December 2026. This is the single place for outstanding work and obser
 
 ## Work queue
 
-- DATA-02: Make sure we don't log anything unneccessary like the session ID and that the evaluator feedback is included.
-
 ## Improvement notes from trying the application
 
 Add rough notes here whenever you try the application. Give each note a stable ID so it can be referenced in a request.
@@ -21,6 +19,14 @@ When asked to implement notes, read this file, the [activity specification](./ac
 Example request: "Implement UX-01 and UX-03 from open-items.md" or "Implement all ready improvement notes from open-items.md."
 
 ### Completed improvement notes
+
+- **DATA-02 and DATA-03 follow-up.** A single assessment answer event is recorded per task and remains available for manual scoring after submission. Slider adjustments count once on release, and the session export now includes the three learning-task durations and whole-millisecond mean guidance duration. All 39 tests, the production build, and the Netlify package check passed. Headless Edge confirmed mouse and keyboard slider releases, interaction totals, and timing snapshots in both conditions.
+
+- **DATA-02.** Added a chronological seven-column participant event export. Captures session and tab focus changes, stage entry, task confirmations and final assessment answers, learning controls, submitted checks, visible feedback, guidance, and questionnaire answers. Session end records successful questionnaire submission or a definitive interruption. Verified the complete participant flow in headless Edge in both support conditions using substitute AI, including reload, focus changes, and the combined event download. The production build, 39 tests, and Netlify package check passed.
+
+- **DATA-03.** Added one analysis row per participant with condition, completion, AI calls, researcher-assigned scores for each pre- and post-test task, UEQ-S scores, qualitative responses, simulation control interactions, and mean guidance display time. Verified both conditions and the researcher download in headless Edge. API tests verified blank and saved scores, questionnaire answers, interaction totals, and guidance duration.
+
+- **INFO-01.** Added a pre-test cover after successful key entry, with the requested wording, a center-out background transition, and a **Start Pretest** button. The cover stays visible on same-tab reload until the participant starts the test. Verified the flow in production Edge for both support conditions, including reduced motion and reloads before and after starting. The production build and all 39 tests passed.
 
 - **TUTOR-01.** The live reactive tutor requires a nonblank hint for the selected control. Proactive assessments can still return `wait`. Mocked OpenAI responses verified both decisions and rejection of blank reactive hints.
 - **TUTOR-02.** Help for an untouched formula slider goes to the live tutor with the learner's draft and exploration history. The prompt asks the learner to move the slider and observe what changes. A hosted API test with a substitute tutor verified context forwarding, hint delivery, and live-call accounting. All 35 tests and the production build passed.

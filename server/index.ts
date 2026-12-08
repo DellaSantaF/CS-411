@@ -4,9 +4,17 @@ import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createActivityHandler } from './activity.ts';
+import { importParticipants, validateParticipants } from './records.ts';
+import { memoryStorage } from './storage.ts';
 
-export async function createActivityServer(options: Parameters<typeof createActivityHandler>[0] = {}) {
-  const handler = await createActivityHandler(options);
+type LocalServerOptions = NonNullable<Parameters<typeof createActivityHandler>[0]> & { loadLocalMapping?: boolean };
+export async function createActivityServer(options: LocalServerOptions = {}) {
+  const { loadLocalMapping = true, storage = memoryStorage(), ...handlerOptions } = options;
+  if (loadLocalMapping) {
+    try { await importParticipants(storage, validateParticipants(JSON.parse(await readFile(resolve('participants.local.json'), 'utf8')))); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  }
+  const handler = await createActivityHandler({ ...handlerOptions, storage });
   return createServer(async (incoming, outgoing) => {
     try {
       const url = new URL(incoming.url ?? '/', 'http://localhost');

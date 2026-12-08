@@ -32,11 +32,14 @@ export interface Answer {
   example?: string;
 }
 export interface Interaction { kind: string; target: string; value: string; at: number }
-export type ResearchEventType = 'prediction_selected' | 'exploration_change' | 'treadmill_run' | 'learning_outcome'
-  | 'example_revealed' | 'guidance_displayed' | 'guidance_dismissed' | 'task_timing';
+export const learningTasks = ['prediction', 'explanation', 'formula'] as const;
+export type LearningTask = typeof learningTasks[number];
+export type ResearchEventType = 'prediction_selected' | 'exploration_change' | 'slider_released' | 'treadmill_run' | 'learning_outcome'
+  | 'example_revealed' | 'guidance_displayed' | 'guidance_dismissed' | 'task_timing'
+  | 'tab_focus_lost' | 'tab_focus_gained' | 'button_clicked' | 'assessment_answer' | 'evaluator_feedback';
 export interface ResearchEventInput {
   event_id: string; event_type: ResearchEventType; target: string;
-  value?: string; result?: string; duration_ms?: number;
+  value?: string; result?: string; duration_ms?: number; text?: string;
 }
 export interface TutorMessage { decision: 'help' | 'wait'; target: HelpTarget; message: string; guidanceId?: string }
 export interface LearnerContext {

@@ -19,6 +19,7 @@ interface AssessmentProps {
   phase: AssessmentPhase;
   progress: AssessmentProgress;
   onProgressChange: (progress: AssessmentProgress) => void;
+  onConfirm: (task: number, answer: string) => void;
   onComplete: (answers: string[]) => Promise<void>;
 }
 
@@ -218,6 +219,16 @@ function QuestionContent({ task, draft, calculation, vector, onDraftChange, onCa
   return <TextResponse value={draft} onChange={onDraftChange} />;
 }
 
+export function PretestIntro({ onStart }: { onStart: () => void }) {
+  return <section className="assessment-app" aria-label="Before the pre-test">
+    <div className="assessment-interstitial">
+      <p>Before starting the learning experience, you will take a little test to evaluate your <strong>current understanding</strong>.</p>
+      <p>You are <strong>not supposed to know all the answers</strong> to these questions. If you know an answer or have a intuitive guess, it's perfect. If you don't know one at all, you can just say so. Don't spend too much time on the test, it is not the interesting part.</p>
+      <button className="assessment-interstitial-action" onClick={onStart}>Start Pretest</button>
+    </div>
+  </section>;
+}
+
 export function AssessmentCompletion({ message, detail, action, onContinue }: { message: string; detail?: string; action: string; onContinue: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -226,17 +237,17 @@ export function AssessmentCompletion({ message, detail, action, onContinue }: { 
   }, []);
 
   return <section className="assessment-app" aria-labelledby="assessment-completion-title">
-    <div className="assessment-completion">
+    <div className="assessment-interstitial">
       <div className="assessment-completion-mark" aria-hidden="true">✓</div>
       <h2 id="assessment-completion-title" ref={heading} tabIndex={-1}>Thank you.</h2>
       <p>{message}</p>
       {detail && <p>{detail}</p>}
-      <button className="assessment-completion-action" onClick={onContinue}>{action}</button>
+      <button className="assessment-interstitial-action" onClick={onContinue}>{action}</button>
     </div>
   </section>;
 }
 
-export function Assessment({ phase, progress, onProgressChange, onComplete }: AssessmentProps) {
+export function Assessment({ phase, progress, onProgressChange, onConfirm, onComplete }: AssessmentProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
   const [preview, setPreview] = useState<VectorCoordinates | null>(null);
@@ -307,6 +318,7 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
         : task === 3 ? 'List at least one variable before confirming.' : 'Write an answer before confirming.');
       return;
     }
+    onConfirm(task, answer);
     const answers = [...progress.answers, answer];
     if (task < taskCount - 1) {
       onProgressChange({ ...progress, currentTask: task + 1, answers, draft: '', calculation: '', vector: null });
@@ -336,7 +348,7 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
     'Where is the force vector?',
     'Calculate the electric force.',
     'What does spin change?',
-    'What affects the force of the spinning sphere?',
+    'What affects the force on a spinning sphere?',
     'Calculate the force due to spin.',
     'Keep the force constant.',
   ][task];
@@ -344,7 +356,7 @@ export function Assessment({ phase, progress, onProgressChange, onComplete }: As
     'A car has just crossed the line in front of a traffic light and is accelerating to the right. Place an arrow on the car to show the direction of the acceleration force.',
     'Two point charges interact in air. Use Coulomb’s law and the provided values to calculate the magnitude of the electric force. Enter a number; an estimate is okay. Show your setup for partial credit.',
     'Imagine two identical spheres moving from left to right through still air at the same speed. Sphere A does not spin. Sphere B spins counterclockwise when viewed from the front. How does sphere B behave differently, and why?',
-    'Which variables or parameters do you think affect the force on a spinning sphere moving through air? Use words, symbols, or both.',
+    'Which variables or parameters do you think affect the force acting on a spinning sphere moving through air? Use words, symbols, or both.',
     'A ball moves through air. Use the values below to calculate the magnitude of the force acting on it due to its spin. Some of the values may not be needed. Show your setup for partial credit.',
     'An experiment measures a force on an object moving through a fluid. In Trial B, the fluid density is four times that in Trial A. The object is unchanged, and speed is the only other factor that changes. By what factor must the speed in Trial B be multiplied to keep the measured force the same? Explain your reasoning. If you think there is not enough information, say what is missing.',
   ][task];

@@ -1,4 +1,4 @@
-import type { Answer, AssessmentPhase, AssessmentProgress, FieldId, Interaction, ParameterId, SessionInfo, Stage, TreadmillPhase, TutorMessage } from './shared/contracts.ts';
+import type { Answer, AssessmentPhase, AssessmentProgress, FieldId, Interaction, LearningTask, ParameterId, SessionInfo, Stage, TreadmillPhase, TutorMessage } from './shared/contracts.ts';
 import { fields } from './shared/contracts.ts';
 import { initialParameters } from './physics/formula.ts';
 import { qualitativeMaxLength, qualitativeQuestions, type QuestionnaireProgress } from './shared/questionnaire.ts';
@@ -8,13 +8,14 @@ export interface ActivityState {
   sessionId: string; stage: Stage; phase: TreadmillPhase;
   answers: Record<FieldId, Answer>; parameters: Record<ParameterId, number>;
   assessments: Record<AssessmentPhase, AssessmentProgress>;
+  pretestIntroPending: boolean;
   posttestIntroPending: boolean;
   formulaExploring: boolean;
   evaluation: QuestionnaireProgress;
   belt: { beltSpeed: number; direction: number }; lastRun: { beltSpeed: number; direction: number };
   previousRun: { beltSpeed: number; direction: number } | null;
-  timers: { prediction: number; explanation: number; formula: number };
-  progressAt: { prediction: number; explanation: number; formula: number };
+  timers: Record<LearningTask, number>;
+  progressAt: Record<LearningTask, number>;
   formulaIntroduced: boolean; exploredControls: string[]; interactions: Interaction[]; bubble: TutorMessage | null;
 }
 export function initialAssessmentProgress(): AssessmentProgress {
@@ -50,6 +51,7 @@ export function initialState(session: SessionInfo): ActivityState {
   return { sessionId: session.sessionId, stage: 'pretest', phase: 'setup',
     answers: Object.fromEntries(fields.map(id => [id, { text: '', status: 'editable', feedback: '', revision: 0, checks: 0 }])) as Record<FieldId, Answer>,
     assessments: restoreAssessments(null),
+    pretestIntroPending: true,
     posttestIntroPending: false,
     formulaExploring: false,
     evaluation: { page: 'instructions', answers: Array(8).fill(null), qualitativeAnswers: qualitativeQuestions.map(() => '') },
@@ -63,6 +65,7 @@ export function restoredState(session: SessionInfo): ActivityState {
     if (!value || value.sessionId !== session.sessionId || !['pretest', 'treadmill', 'introduction', 'formula', 'posttest', 'evaluation'].includes(value.stage)) return fresh;
     value.formulaExploring = value.formulaExploring === true;
     value.assessments = restoreAssessments(value.assessments);
+    value.pretestIntroPending = value.pretestIntroPending === true && value.stage === 'pretest' && value.assessments.pretest.currentTask === 0;
     value.posttestIntroPending = value.posttestIntroPending === true && value.stage === 'posttest' && value.assessments.posttest.currentTask === 0;
     if (!value.evaluation || !['instructions', 'questions', 'qualitative', 'done'].includes(value.evaluation.page) || !Array.isArray(value.evaluation.answers) || value.evaluation.answers.length !== 8 || !value.evaluation.answers.every(n => n === null || Number.isInteger(n) && n >= 1 && n <= 7)) value.evaluation = fresh.evaluation;
     if (value.evaluation.page === 'qualitative' && value.evaluation.answers.includes(null)) value.evaluation.page = 'questions';

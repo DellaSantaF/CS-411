@@ -19,6 +19,7 @@
   --previous-background: var(--assessment-paper);
   --next-background: var(--learning-background);
 }
+.palette-transition.to-pretest,
 .palette-transition.to-posttest {
   --previous-background: var(--learning-background);
   --next-background: var(--assessment-paper);

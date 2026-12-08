@@ -66,12 +66,12 @@ body:has(.assessment-page) { background: var(--assessment-paper); }
 .assessment-parameter-list li { white-space: nowrap; }
 .assessment-error { margin: 12px 0 0; color: #a43926; }
 .assessment-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
-.assessment-completion { padding: 35px 10px 24px; text-align: center; }
+.assessment-interstitial { padding: 35px 10px 24px; text-align: center; }
 .assessment-completion-mark { display: grid; place-items: center; width: 58px; height: 58px; margin: 0 auto 18px; border-radius: 50%; background: var(--assessment-lime); font-size: 28px; }
-.assessment-completion h2 { margin: 0 0 12px; font-size: 34px; letter-spacing: -.05em; }
-.assessment-completion p { max-width: 500px; margin: 0 auto; color: var(--assessment-muted); line-height: 1.55; }
-.assessment-completion p + p { margin-top: 8px; }
-.assessment-completion-action { margin-top: 24px; padding: 13px 24px; font-size: 16px; }
+.assessment-interstitial h2 { margin: 0 0 12px; font-size: 34px; letter-spacing: -.05em; }
+.assessment-interstitial p { max-width: 500px; margin: 0 auto; color: var(--assessment-muted); line-height: 1.55; }
+.assessment-interstitial p + p { margin-top: 8px; }
+.assessment-interstitial-action { margin-top: 24px; padding: 13px 24px; font-size: 16px; }
 @media (max-width: 650px) {
   .assessment-sphere-comparison { grid-template-columns: 1fr; }
 }

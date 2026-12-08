@@ -1,13 +1,12 @@
 import { memoryStorage } from './storage.ts';
 import type { Storage } from './storage.ts';
-import { csv, eventColumns, sessionColumns, importParticipants, isAdmin, tokenHash, validateParticipants } from './records.ts';
+import { questionnaireColumns, researchEventRows, importParticipants, isAdmin, tokenHash, validateParticipants } from './records.ts';
+import { csv, eventColumns, sessionColumns, scoreColumns, learningTimeColumns } from '../src/shared/research-csv.ts';
 import type { Participant, Event } from './records.ts';
 
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
 
-import { controlTargets, fields, helpTargets, liveProactiveGuidanceIntervalMs, targetField } from '../src/shared/contracts.ts';
+import { controlTargets, fields, helpTargets, learningTasks, liveProactiveGuidanceIntervalMs, targetField } from '../src/shared/contracts.ts';
 import { assessmentMaxPoints, assessmentTotalPoints, isAssessmentPhase } from '../src/shared/assessment-rubric.ts';
 import { qualitativeMaxLength, qualitativeQuestions, requiredQualitativeCount } from '../src/shared/questionnaire.ts';
 import { parameters as parameterDefinitions } from '../src/physics/formula.ts';
@@ -17,34 +16,11 @@ import { protectGuidance } from './ai/guidance.ts';
 import { providersFromEnvironment } from './ai/providers.ts';
 import type { Providers } from './ai/providers.ts';
 
-type Session = { info: SessionInfo; settings: DeveloperSettings; checks: CheckedAnswer[]; guidance: { target: string; message: string }[]; assessments?: Partial<Record<AssessmentPhase, string>>; assessmentGrades?: Partial<Record<AssessmentPhase, { scores: number[]; gradedAt: string }>>; evaluation?: string; calls: number; pending: number; authKey: string; startedAt: string; stage: Stage; callLimit: number; limitReached: boolean; limitReachedAt: string; ended: boolean; technicalError: string; lastProactive: number };
+type Session = { info: SessionInfo; settings: DeveloperSettings; checks: CheckedAnswer[]; guidance: { target: string; message: string }[]; assessments?: Partial<Record<AssessmentPhase, string>>; assessmentGrades?: Partial<Record<AssessmentPhase, { scores: number[]; gradedAt: string }>>; evaluation?: string; calls: number; pending: number; authKey: string; startedAt: string; stage: Stage; stageEntered?: boolean; eventSequence?: number; callLimit: number; limitReached: boolean; limitReachedAt: string; ended: boolean; technicalError: string; lastProactive: number };
 class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
 const defaults = (): DeveloperSettings => ({ skipSeconds: 240, thinkingTime: 'balanced', evaluator: 'auto', tutor: 'auto' });
-function assessmentGradeEvents(session: Session | null): Event[] {
-  if (!session?.assessmentGrades) return [];
-  return (['pretest', 'posttest'] as const).flatMap(phase => {
-    const grade = session.assessmentGrades?.[phase];
-    if (!grade) return [];
-    const total = grade.scores.reduce((sum, score) => sum + score, 0);
-    const events = grade.scores.map((score, index): Event => ({
-      event_id: `assessment_score_${phase}_${index + 1}`,
-      participant_key: session.info.participantKey, session_id: session.info.sessionId,
-      condition: session.info.condition, server_time: grade.gradedAt, event_type: 'assessment_score',
-      stage: phase, target: `task_${index + 1}`, result: `${score}/${assessmentMaxPoints[index]}`,
-      details: 'Researcher-assigned points',
-    }));
-    events.push({
-      event_id: `assessment_scored_${phase}`,
-      participant_key: session.info.participantKey, session_id: session.info.sessionId,
-      condition: session.info.condition, server_time: grade.gradedAt, event_type: 'assessment_scored',
-      stage: phase, target: phase, result: `${total}/${assessmentTotalPoints}`,
-      details: 'Researcher-assigned total',
-    });
-    return events;
-  });
-}
 
-export async function createActivityHandler({ developerEnabled = process.env.DEVELOPER_TOOLS !== '0', providers: suppliedProviders, storage = memoryStorage(), adminSecret = process.env.ADMIN_SECRET, loadLocalMapping = true, maxLiveCalls = Number(process.env.OPENAI_MAX_CALLS_PER_SESSION || 200) }: { developerEnabled?: boolean; providers?: Providers; storage?: Storage; adminSecret?: string; loadLocalMapping?: boolean; maxLiveCalls?: number } = {}) {
+export async function createActivityHandler({ developerEnabled = process.env.DEVELOPER_TOOLS !== '0', providers: suppliedProviders, storage = memoryStorage(), adminSecret = process.env.ADMIN_SECRET, maxLiveCalls = Number(process.env.OPENAI_MAX_CALLS_PER_SESSION || 200) }: { developerEnabled?: boolean; providers?: Providers; storage?: Storage; adminSecret?: string; maxLiveCalls?: number } = {}) {
   const providers = suppliedProviders ?? await providersFromEnvironment();
   if (!Number.isInteger(maxLiveCalls) || maxLiveCalls < 1 || maxLiveCalls > 1000) throw new Error('OPENAI_MAX_CALLS_PER_SESSION must be an integer from 1 to 1000.');
   async function invoke<T>(session: Session, action: () => Promise<T>): Promise<T> {
@@ -69,18 +45,113 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
     }
   }
   async function save(session: Session) { await storage.put('sessions', session.info.sessionId, session); }
-  async function event(session: Session, event_type: string, values: Partial<Event> = {}) {
+  async function latestParticipantSessions() {
+    const sessions = await storage.list<Session>('sessions');
+    sessions.sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.info.sessionId.localeCompare(a.info.sessionId));
+    const byParticipant = new Map<string, Session>();
+    for (const session of sessions) {
+      if (!byParticipant.has(session.info.participantKey)) byParticipant.set(session.info.participantKey, session);
+    }
+    return [...byParticipant.values()].sort((a, b) => a.info.participantKey.localeCompare(b.info.participantKey));
+  }
+  async function sessionResearchRow(session: Session) {
+    const events = await storage.list<Event>('events', `${session.info.sessionId}/`);
+    let simulationInteractions = 0;
+    const guidance = new Map<string, number>();
+    const taskTimes = new Map<string, number>();
+    for (const event of events) {
+      if (event.event_type === 'slider_released'
+        || event.event_type === 'exploration_change' && event.target === 'treadmill-direction'
+        || event.event_type === 'treadmill_run' && event.result === 'repeat') simulationInteractions++;
+      if (event.event_type === 'guidance_dismissed' && event.value && event.duration_ms !== undefined) {
+        guidance.set(event.value, event.duration_ms);
+      }
+      if (event.event_type === 'task_timing' && event.target && event.duration_ms !== undefined) {
+        taskTimes.set(event.target, Math.max(taskTimes.get(event.target) ?? 0, event.duration_ms));
+      }
+    }
+    const durations = [...guidance.values()];
+    return {
+      participant_key: session.info.participantKey,
+      condition: session.info.condition,
+      completed: !!session.assessments?.posttest,
+      ai_calls_used: session.calls,
+      ...Object.fromEntries((['pretest', 'posttest'] as const).flatMap(phase => scoreColumns[phase]
+        .map((column, task) => [column, session.assessmentGrades?.[phase]?.scores[task]]))),
+      ...questionnaireColumns(events),
+      simulation_control_interactions: simulationInteractions,
+      mean_guidance_display_ms: durations.length ? Math.round(durations.reduce((sum, duration) => sum + duration, 0) / durations.length) : '',
+      ...Object.fromEntries(learningTimeColumns.map((column, index) => [column, taskTimes.get(learningTasks[index])])),
+    };
+  }
+  async function sessionResearchRows() {
+    const participants = await latestParticipantSessions();
+    const rows = [];
+    for (let index = 0; index < participants.length; index += 4) {
+      const batch = participants.slice(index, index + 4);
+      rows.push(...await Promise.all(batch.map(sessionResearchRow)));
+    }
+    return rows;
+  }
+  function eventRecord(session: Session, event_type: string, values: Partial<Event>): Event {
+    session.eventSequence = (session.eventSequence ?? 0) + 1;
     const record: Event = { event_id: randomUUID(), participant_key: session.info.participantKey, session_id: session.info.sessionId,
-      condition: session.info.condition, server_time: new Date().toISOString(), event_type, stage: session.stage, ...values };
+      condition: session.info.condition, server_time: new Date().toISOString(), sequence: session.eventSequence,
+      event_type, stage: session.stage, ...values };
+    return record;
+  }
+  async function event(session: Session, event_type: string, values: Partial<Event> = {}) {
+    const record = eventRecord(session, event_type, values);
     await storage.put('events', `${record.session_id}/${record.event_id}`, record);
   }
+  async function recordSessionEnd(session: Session, reason: 'questionnaire_submitted' | 'technical_interruption') {
+    const record = eventRecord(session, 'session_ended', {
+      event_id: 'session_ended', stage: session.stageEntered === false ? '' : session.stage, result: reason,
+    });
+    await storage.create('events', `${record.session_id}/${record.event_id}`, record);
+  }
+  async function saveAssessmentAnswer(session: Session, phase: AssessmentPhase, target: string, value: string) {
+    const eventId = `assessment_${phase}_${target}`;
+    const record = eventRecord(session, 'assessment_answer', { event_id: eventId, stage: phase, target, value });
+    const key = `${record.session_id}/${eventId}`;
+    const existing = await storage.get<Event>('events', key);
+    if (existing?.value === value) return true;
+    await storage.put('events', key, record);
+    return false;
+  }
+  async function saveResearchEvent(session: Session, input: ResearchEventInput) {
+    if (input.event_type === 'assessment_answer' && isAssessmentPhase(session.stage) && input.value !== undefined) {
+      try {
+        const duplicate = await saveAssessmentAnswer(session, session.stage, input.target, input.value);
+        return { saved: true, duplicate };
+      } catch { throw new HttpError(503, 'Research event could not be saved.'); }
+    }
+    const key = `${session.info.sessionId}/${input.event_id}`;
+    const record = eventRecord(session, input.event_type, {
+      event_id: input.event_id, target: input.target, value: input.value,
+      result: input.result, duration_ms: input.duration_ms, text: input.text,
+      stage: session.stageEntered === false ? '' : session.stage,
+    });
+    let created: boolean;
+    try { created = await storage.create('events', key, record); }
+    catch { throw new HttpError(503, 'Research event could not be saved.'); }
+    if (created) return { saved: true, duplicate: false };
+    let existing: Event | null;
+    try { existing = await storage.get<Event>('events', key); }
+    catch { throw new HttpError(503, 'Research event could not be verified.'); }
+    if (!existing || existing.event_type !== record.event_type || existing.target !== record.target
+      || existing.value !== record.value || existing.result !== record.result || existing.duration_ms !== record.duration_ms
+      || existing.text !== record.text) return null;
+    return { saved: true, duplicate: true };
+  }
   function validateResearchEvent(data: Record<string, unknown>, session: Session): ResearchEventInput {
-    const allowedKeys = ['event_id', 'event_type', 'target', 'value', 'result', 'duration_ms'];
+    const allowedKeys = ['event_id', 'event_type', 'target', 'value', 'result', 'duration_ms', 'text'];
     if (Object.keys(data).some(key => !allowedKeys.includes(key))
       || typeof data.event_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.event_id)
       || typeof data.event_type !== 'string' || typeof data.target !== 'string'
       || data.target.length > 50
-      || data.value !== undefined && (typeof data.value !== 'string' || data.value.length > 500)
+      || data.value !== undefined && (typeof data.value !== 'string' || data.value.length > 5000)
+      || data.text !== undefined && (typeof data.text !== 'string' || data.text.length > 5000)
       || data.result !== undefined && (typeof data.result !== 'string' || data.result.length > 80)
       || data.duration_ms !== undefined && (!Number.isInteger(data.duration_ms) || Number(data.duration_ms) < 0 || Number(data.duration_ms) > 43_200_000)) {
       throw new HttpError(400, 'Invalid research event.');
@@ -93,23 +164,41 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
     const formula = session.stage === 'formula';
     let valid = false;
     switch (input.event_type) {
+      case 'tab_focus_lost':
+      case 'tab_focus_gained':
+        valid = input.target === 'tab';
+        break;
+      case 'button_clicked':
+        valid = /^[a-z0-9_-]+(?::[a-z0-9_-]+)?$/.test(input.target);
+        break;
+      case 'assessment_answer':
+        valid = isAssessmentPhase(session.stage) && !session.assessments?.[session.stage]
+          && /^task_[1-6]$/.test(input.target) && !!input.value?.trim();
+        break;
+      case 'evaluator_feedback':
+        valid = (treadmill && input.target === 'explanation' || formula && isParameter(input.target)) && !!input.value;
+        break;
       case 'prediction_selected':
         valid = treadmill && input.target === 'prediction' && ['Left', 'Straight', 'Right'].includes(input.value ?? '');
         break;
       case 'exploration_change':
-        if (treadmill && input.target === 'treadmill-direction') valid = ['left', 'right'].includes(input.value ?? '');
-        else if (treadmill && input.target === 'treadmill-speed') {
+        valid = treadmill && input.target === 'treadmill-direction' && ['left', 'right'].includes(input.value ?? '');
+        break;
+      case 'slider_released':
+        if (treadmill && input.target === 'treadmill-speed') {
           const speed = Number(input.value);
           valid = Number.isFinite(speed) && speed >= 6 && speed <= 10 && Number.isInteger(speed * 2);
         } else if (formula && input.target.startsWith('slider-')) {
           const id = input.target.slice(7) as keyof typeof parameterDefinitions;
           const value = Number(input.value);
-          valid = id in parameterDefinitions && Number.isFinite(value)
+          valid = Object.hasOwn(parameterDefinitions, id) && Number.isFinite(value)
             && value >= parameterDefinitions[id].min && value <= parameterDefinitions[id].max;
         }
         break;
       case 'treadmill_run':
-        if (treadmill && input.target === 'treadmill' && input.value) {
+        if (treadmill && ['drop-ball', 'run-again'].includes(input.target) && input.value) {
+          if (input.target === 'drop-ball' && input.result !== 'initial'
+            || input.target === 'run-again' && input.result !== 'repeat') break;
           try {
             const settings = JSON.parse(input.value) as { belt_speed?: unknown; direction?: unknown };
             valid = Number.isFinite(settings.belt_speed) && Number(settings.belt_speed) >= 6 && Number(settings.belt_speed) <= 10
@@ -143,10 +232,6 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
     }
     if (!valid) throw new HttpError(400, 'Research event is not valid for the current stage or target.');
     return input;
-  }
-  if (loadLocalMapping) {
-    try { await importParticipants(storage, validateParticipants(JSON.parse(await readFile(resolve('participants.local.json'), 'utf8')))); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   }
   const demoParticipants: Participant[] = developerEnabled ? [
     { key: 'DEMO-R7K2', condition: 'reactive' }, { key: 'DEMO-P9M4', condition: 'proactive' },
@@ -236,7 +321,7 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
             const answers = assessmentMaxPoints.map((_, index) => {
               const answer = records.find(record => record.event_type === 'assessment_answer'
                 && record.stage === phaseValue && record.target === `task_${index + 1}`);
-              return answer?.text;
+              return answer?.value ?? answer?.text;
             });
             if (answers.some(answer => typeof answer !== 'string')) throw new Error('Submitted assessment answers are incomplete in storage.');
             return json(200, {
@@ -279,14 +364,22 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         }));
         if (url.pathname === '/api/admin/sessions') return json(200, await summaries());
         const name = url.pathname.slice('/api/admin/'.length);
-        if (name === 'sessions.csv' || name === 'events.csv') {
+        if (name === 'session-research') {
           const sessionId = url.searchParams.get('session_id');
-          if (name === 'events.csv' && (!sessionId || !/^(?:[0-9]{5}|[a-f0-9-]{36})$/.test(sessionId))) throw new HttpError(400, 'Choose a session_id or use the admin download button to export all sessions.');
-          const selectedSessionId = sessionId ?? '';
-          const content = name === 'sessions.csv' ? csv(sessionColumns, await summaries()) : csv(eventColumns, [
-            ...(await storage.list<Event>('events', `${selectedSessionId}/`)),
-            ...assessmentGradeEvents(await storage.get<Session>('sessions', selectedSessionId)),
-          ]);
+          if (sessionId === null) return json(200, (await latestParticipantSessions()).map(session => session.info.sessionId));
+          if (!/^(?:[0-9]{5}|[a-f0-9-]{36})$/.test(sessionId)) throw new HttpError(400, 'Choose a valid session.');
+          const record = await storage.get<Session>('sessions', sessionId);
+          if (!record) throw new HttpError(404, 'Session not found.');
+          return json(200, await sessionResearchRow(record));
+        }
+        if (name === 'sessions.csv' || name === 'events.csv' || name === 'events') {
+          const sessionId = url.searchParams.get('session_id');
+          if (name !== 'sessions.csv' && (!sessionId || !/^(?:[0-9]{5}|[a-f0-9-]{36})$/.test(sessionId))) throw new HttpError(400, 'Choose a session_id or use the admin download button to export all sessions.');
+          const events = name === 'sessions.csv' ? [] : researchEventRows(await storage.list<Event>('events', `${sessionId}/`));
+          if (name === 'events') return json(200, events);
+          const content = name === 'sessions.csv'
+            ? csv(sessionColumns, await sessionResearchRows())
+            : csv(eventColumns, events);
           return new Response(content, { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="${name}"` } });
         }
         throw new HttpError(404, 'Not found.');
@@ -301,16 +394,20 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
         const info: SessionInfo = { sessionId: demo ? randomUUID() : participant.key, participantKey: participant.key, condition: participant.condition,
           skipSeconds: settings.skipSeconds, thinkingTime: settings.thinkingTime, aiMode: providers.mode, developerEnabled };
         const token = `${info.sessionId}.${randomBytes(32).toString('hex')}`;
-        const candidate: Session = { info, settings, checks: [], guidance: [], assessments: {}, calls: 0, pending: 0, lastProactive: 0, authKey: tokenHash(token), startedAt: new Date().toISOString(), stage: 'pretest', callLimit: maxLiveCalls, limitReached: false, limitReachedAt: '', ended: false, technicalError: '' };
+        const candidate: Session = { info, settings, checks: [], guidance: [], assessments: {}, calls: 0, pending: 0, lastProactive: 0, authKey: tokenHash(token), startedAt: new Date().toISOString(), stage: 'pretest', stageEntered: false, callLimit: maxLiveCalls, limitReached: false, limitReachedAt: '', ended: false, technicalError: '' };
         // The participation itself consumes the key atomically, including across function instances.
         if (!await storage.create('sessions', info.sessionId, candidate)) throw new HttpError(409, "This key has already been used. Please contact the researcher if you couldn't complete the experiment.");
         active = candidate;
         mutating = true;
-        await save(active); await event(active, 'session_started');
+        await event(active, 'session_started', { stage: '' });
         return await reply(200, { token, session: info });
       }
       if (url.pathname.startsWith('/api/')) {
         const session = await authenticated(request); active = session;
+        if (url.pathname === '/api/session/ended' && request.method === 'POST') {
+          if (!session.evaluation) await recordSessionEnd(session, 'technical_interruption');
+          return json(200, { saved: true });
+        }
         mutating = request.method !== 'GET';
         if (mutating) {
           if (session.ended || session.pending) throw new HttpError(409, 'This attempt has stopped after a technical interruption. Please contact the researcher.');
@@ -320,27 +417,22 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
           return await reply(200, { ...session.info, developerEnabled, skipSeconds: session.settings.skipSeconds, thinkingTime: session.settings.thinkingTime, attemptEnded: session.ended || !!session.pending });
         }
         if (url.pathname === '/api/event' && request.method === 'POST') {
-          const input = validateResearchEvent(await body(request), session);
-          const key = `${session.info.sessionId}/${input.event_id}`;
-          const record: Event = {
-            event_id: input.event_id, participant_key: session.info.participantKey, session_id: session.info.sessionId,
-            condition: session.info.condition, server_time: new Date().toISOString(), event_type: input.event_type,
-            stage: session.stage, target: input.target, value: input.value, result: input.result, duration_ms: input.duration_ms,
-          };
-          let created: boolean;
-          try { created = await storage.create('events', key, record); }
-          catch { throw new HttpError(503, 'Research event could not be saved.'); }
-          if (!created) {
-            let existing: Event | null;
-            try { existing = await storage.get<Event>('events', key); }
-            catch { throw new HttpError(503, 'Research event could not be verified.'); }
-            if (!existing || existing.event_type !== record.event_type || existing.target !== record.target
-              || existing.value !== record.value || existing.result !== record.result || existing.duration_ms !== record.duration_ms) {
-              return await reply(409, { error: 'This event ID was already used for a different event.' });
-            }
-            return await reply(200, { saved: true, duplicate: true });
+          const data = await body(request, 640_000);
+          const batch = data.events;
+          if (batch === undefined) {
+            const outcome = await saveResearchEvent(session, validateResearchEvent(data, session));
+            return outcome ? await reply(200, outcome) : await reply(409, { error: 'This event ID was already used for a different event.' });
           }
-          return await reply(200, { saved: true, duplicate: false });
+          if (Object.keys(data).length !== 1 || !Array.isArray(batch) || batch.length < 1 || batch.length > 40
+            || !batch.every(input => input && typeof input === 'object' && !Array.isArray(input))) throw new HttpError(400, 'Invalid research event batch.');
+          const inputs = batch.map(input => validateResearchEvent(input, session));
+          if (new Set(inputs.map(input => input.event_id)).size !== inputs.length) throw new HttpError(400, 'Duplicate event ID in batch.');
+          const answerTargets = inputs.filter(input => input.event_type === 'assessment_answer').map(input => input.target);
+          if (new Set(answerTargets).size !== answerTargets.length) throw new HttpError(400, 'Duplicate assessment answer in batch.');
+          const outcomes = await Promise.allSettled(inputs.map(input => saveResearchEvent(session, input)));
+          if (outcomes.some(outcome => outcome.status === 'rejected')) throw new HttpError(503, 'Research event could not be saved.');
+          if (outcomes.some(outcome => outcome.status === 'fulfilled' && !outcome.value)) return await reply(409, { error: 'This event ID was already used for a different event.' });
+          return await reply(200, { saved: true });
         }
         if (url.pathname === '/api/assessment' && request.method === 'POST') {
           const data = await body(request);
@@ -360,8 +452,8 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
           if (session.stage !== phase) throw new HttpError(409, 'This assessment is not the current activity stage.');
           if (phase === 'posttest' && !session.assessments?.pretest) throw new HttpError(409, 'The pre-test must be submitted before the post-test.');
           session.stage = phase;
-          for (const [index, text] of answers.entries()) {
-            await event(session, 'assessment_answer', { target: `task_${index + 1}`, text });
+          for (const [index, answer] of answers.entries()) {
+            await saveAssessmentAnswer(session, phase, `task_${index + 1}`, answer);
           }
           await event(session, 'assessment_submitted', { target: phase, result: String(answers.length) });
           session.assessments ??= {};
@@ -391,15 +483,20 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
           for (const [index, answer] of qualitativeAnswers.entries()) {
             if (answer) await event(session, 'qualitative_answer', { target: `q${index + 1}`, text: answer });
           }
-          await event(session, 'evaluation_submitted', { target: 'ueq_s', result: '8' });
+          await event(session, 'evaluation_submitted', { target: 'questionnaire',
+            value: JSON.stringify({ ueq_s: data.answers, qualitative: qualitativeAnswers }) });
+          await recordSessionEnd(session, 'questionnaire_submitted');
           session.evaluation = digest;
           return await reply(200, { saved: true });
         }
         if (url.pathname === '/api/record' && request.method === 'POST') {
           const data = await body(request);
           if (!['pretest', 'treadmill', 'introduction', 'formula', 'posttest', 'evaluation'].includes(String(data.stage))) throw new HttpError(400, 'Invalid stage.');
-          session.stage = data.stage as Stage;
-          await event(session, 'stage_entered');
+          if (session.stageEntered !== true || session.stage !== data.stage) {
+            session.stage = data.stage as Stage;
+            session.stageEntered = true;
+            await event(session, 'stage_entered');
+          }
           return await reply(200, { saved: true });
         }
         if (url.pathname === '/api/evaluate' && request.method === 'POST') {
@@ -427,6 +524,7 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
           if (!requested && session.info.condition !== 'proactive') throw new HttpError(403, 'Automatic guidance is unavailable in this condition.');
           const snapshot = context(data, session);
           session.stage = snapshot.stage;
+          if (!requested) await event(session, 'guidance_considered', { target: snapshot.target });
           if (!requested && providers.mode === 'live' && snapshot.stage === 'treadmill' && snapshot.phase === 'prediction') {
             await event(session, 'tutor_wait', { target: snapshot.target, details: 'prediction_guidance_disabled' });
             return await reply(200, { decision: 'wait', target: snapshot.target, message: '' });
@@ -467,10 +565,12 @@ export async function createActivityHandler({ developerEnabled = process.env.DEV
       const known = error instanceof HttpError;
       const fatal = !known || (error as HttpError).status === 409 && !!active;
       if (active && mutating) {
+        const endedNow = fatal && !active.ended;
         if (fatal) { active.ended = true; active.technicalError = 'Technical interruption; review attempt.'; }
         active.pending = 0;
         try {
           await event(active, fatal || known && error.status >= 500 ? 'technical_error' : 'request_blocked', { result: known ? String(error.status) : 'service_failure' });
+          if (endedNow && !active.evaluation) await recordSessionEnd(active, 'technical_interruption');
           await save(active);
         } catch { console.error('Activity persistence failed', { sessionId: active.info.sessionId }); }
       }

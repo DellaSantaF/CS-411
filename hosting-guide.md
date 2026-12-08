@@ -59,20 +59,24 @@ Local checks: `npm.cmd test`, `npm.cmd run build`, `npm.cmd run hosting:check`. 
 
 ## Export and interpret records
 
-At `/admin`, enter the password, choose **Refresh sessions**, **Download sessions.csv**, and **Download events.csv**. Export after requests have finished. Event downloads fetch one attempt at a time and combine them in the browser, avoiding a single classroom-sized function request. Keep the page open until the download finishes. If any request fails, no partial download is silently presented as complete; retry the read-only export. Downloads are snapshots, not transactional freezes while learners are still writing.
+At `/admin`, enter the password and choose **Download sessions.csv** or **Download events.csv**. Both downloads fetch one attempt at a time and assemble the CSV in the browser. Export after participant requests have finished, and keep the page open until the download finishes. The **Refresh sessions** table retains the operational status and AI limit fields.
 
-`sessions.csv` includes every started attempt, including incomplete ones:
+`sessions.csv` includes one row per participant who started the activity, including incomplete attempts.
 
-| Columns | Meaning/example |
+| Columns | Meaning |
 | --- | --- |
-| `participant_key`, `session_id`, `condition` | Five-digit study key, internal session identifier (same key for study participants), `reactive`/`proactive` |
-| `completed` | `true` only after successful post-test submission; otherwise `false`, including abandoned participation |
-| `started_at`, `stage` | Server UTC start, last recorded stage such as `formula` |
-| `ai_calls_used`, `ai_call_limit` | For example `17`, `200`; reservations count before the provider call |
-| `ai_limit_reached`, `ai_limit_reached_at` | Set immediately on reserving the last allowance, even if no further call is requested |
-| `attempt_ended`, `technical_error` | Interrupted or pending request/review flag; refresh after an active request finishes |
+| `participant_key`, `condition` | Study key and assigned support condition |
+| `completed`, `ai_calls_used` | Post-test submission status and number of live AI calls reserved |
+| `pretest_task_1_score`–`pretest_task_6_score`, `posttest_task_1_score`–`posttest_task_6_score` | Researcher-assigned points. Ungraded cells are blank. |
+| `ueq_s_item_1`–`ueq_s_item_8` | Submitted UEQ-S ratings from 1 to 7, left to right |
+| `simulation_control_interactions` | Slider adjustments counted once on release, treadmill direction clicks, and **Run again** clicks |
+| `mean_guidance_display_ms` | Mean elapsed time across recorded guidance dismissals, rounded to the nearest millisecond. Blank when no dismissal is recorded. |
+| `prediction_time_ms`, `explanation_time_ms`, `formula_time_ms` | Cumulative visible-tab time in the two treadmill tasks and formula exploration. Incomplete tasks report the most recent saved duration. Blank when no timing was captured. |
+| `qualitative_q1`–`qualitative_q6` | Submitted qualitative responses. The optional sixth answer may be blank. |
 
-`events.csv` has `event_id`, `participant_key`, `session_id`, `condition`, `server_time`, `event_type`, `stage`, `target`, `text`, `result`, `details`. Examples: `evaluation_submitted` with the learner’s response; `evaluation_result` with `accepted` or `not_accepted`; `tutor_help` or `tutor_wait`; `technical_error`; `ai_call_reserved`; `ai_limit_blocked`; and `assessment_answer` with stage `pretest` or `posttest`, target `task_1` through `task_6`, and the learner’s answer in `text`. An `assessment_submitted` event marks each completed six-answer set. These events share the activity’s participant key, session ID, and condition. Detailed slider, hint, timing and token analytics remain deferred.
+`events.csv` orders records by server time and uses `participant_key, condition, server_time, event_type, stage, target, value`. The stage is blank at session start. Examples include a confirmed task answer with its calculation work, a slider value, displayed evaluator feedback, and a guidance dismissal with its reason and time shown. Composite values such as run settings and guidance details use JSON in the value cell.
+
+Local demos reuse keys, so the latest attempt for each demo key supplies its session summary.
 
 CSV quotes/commas/newlines are escaped. Potential spreadsheet formulas in learner text receive a leading apostrophe, so spreadsheet programs treat them as text. Tokens and private evaluator diagnostics are never exported or returned to participants. Records are private Blobs JSON internally; CSV is generated on demand. Store downloaded exports privately after class; no automatic backup service is included.
 

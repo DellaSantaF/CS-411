@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { assessmentRubric, assessmentTotalPoints } from './shared/assessment-rubric.ts';
 import type { AssessmentPhase } from './shared/contracts.ts';
+import { csv, eventColumns, sessionColumns } from './shared/research-csv.ts';
+import type { ResearchEventRow } from './shared/research-csv.ts';
 
 type Summary = { participant_key: string; session_id: string; condition: string; started_at: string; stage: string; pretest_submitted: boolean; posttest_submitted: boolean; ai_calls_used: number; ai_call_limit: number; ai_limit_reached: boolean; completed: boolean; attempt_ended: boolean };
 type AssessmentRecord = { phase: AssessmentPhase; answers: string[]; scores: number[] | null; gradedAt: string | null };
@@ -23,19 +25,26 @@ export function Admin() {
     setBusy(true); setMessage('');
     try { await action(); } catch (error) { setMessage((error as Error).message); } finally { setBusy(false); }
   }
-  async function download(name: string) {
-    let blob: Blob;
+  async function download(name: 'events.csv' | 'sessions.csv') {
+    let content: string;
     if (name === 'events.csv') {
       const records: Summary[] = await (await request('sessions')).json();
-      const pieces: string[] = [];
-      // Keep each function request bounded to one attempt; combine the CSV in this page.
-      for (const [index, record] of records.entries()) {
-        const text = await (await request(`events.csv?session_id=${encodeURIComponent(record.session_id)}`)).text();
-        pieces.push(index === 0 ? text : text.slice(text.indexOf('\n') + 1));
+      const events: ResearchEventRow[] = [];
+      for (const record of records) {
+        const rows: ResearchEventRow[] = await (await request(`events?session_id=${encodeURIComponent(record.session_id)}`)).json();
+        events.push(...rows);
       }
-      if (!pieces.length) pieces.push('event_id,participant_key,session_id,condition,server_time,event_type,stage,target,text,value,result,duration_ms,details\r\n');
-      blob = new Blob(pieces, { type: 'text/csv;charset=utf-8' });
-    } else blob = await (await request(name)).blob();
+      events.sort((a, b) => a.server_time.localeCompare(b.server_time));
+      content = csv(eventColumns, events);
+    } else {
+      const ids: string[] = await (await request('session-research')).json();
+      const rows: Record<string, unknown>[] = [];
+      for (const id of ids) {
+        rows.push(await (await request(`session-research?session_id=${encodeURIComponent(id)}`)).json());
+      }
+      content = csv(sessionColumns, rows);
+    }
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob), anchor = document.createElement('a');
     anchor.href = url; anchor.download = name; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
