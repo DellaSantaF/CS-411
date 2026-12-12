@@ -88,6 +88,11 @@ export function Admin() {
       </select></label>{' '}
       <button disabled={!selectedSessionId} onClick={() => void run(loadAssessment)}>Load submitted answers</button>
       {assessment && <>
+        <p role="status" style={{ border: '1px solid #999', padding: '0.75rem', background: '#f5f5f5' }}>
+          {assessment.gradedAt
+            ? <><strong>Already graded</strong> on {new Date(assessment.gradedAt).toLocaleString()}. Existing scores are loaded below; saving again will replace them.</>
+            : <><strong>Not graded yet.</strong> Enter scores below, then save them.</>}
+        </p>
         <p>Use the rubric below to award whole-number points. Scores are saved for researchers and do not appear in the participant experience.</p>
         {assessmentRubric.map((question, index) => <section key={question.title} style={{ borderTop: '1px solid #ccc', padding: '1rem 0' }}>
           <h3>{index + 1}. {question.title} <small>(0–{question.maxPoints} points)</small></h3>
