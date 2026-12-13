@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qualitative response coding</title>
+  <link rel="stylesheet" href="./coding-interface.css">
+  <script type="module" src="./coding-interface.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">CS-411 · Research coding</p>
+      <h1>Qualitative response coding</h1>
+      <p>Code participant responses to Q2–Q5 using the <a href="./qualitative-codebook.md">qualitative codebook</a>.</p>
+      <p class="privacy-note"><strong>Local-only tool:</strong> files are read in this browser and are not uploaded. Coding is autosaved in this browser when storage is available. Export the coding CSV regularly as a backup. For independent double-coding, use separate browser profiles and keep each coder’s export separate.</p>
+    </header>
+
+    <section class="panel setup" aria-labelledby="setup-title">
+      <h2 id="setup-title">Load your files</h2>
+      <div class="file-grid">
+        <label>Participant data CSV (sessions.csv)
+          <input id="sessions-file" type="file" accept=".csv,text/csv">
+        </label>
+        <label>Previously saved coding CSV (optional)
+          <input id="coding-file" type="file" accept=".csv,text/csv" disabled>
+        </label>
+      </div>
+      <div class="settings-grid">
+        <label>Default coder name
+          <input id="default-coder" type="text" autocomplete="name" placeholder="Enter coder initials or name">
+        </label>
+        <label class="check-label">
+          <input id="show-condition" type="checkbox">
+          Show and include condition (leave unchecked while coding blind)
+        </label>
+      </div>
+      <p id="file-status" class="status" role="status" aria-live="polite">Load sessions.csv to begin.</p>
+    </section>
+
+    <section id="workspace" class="panel" aria-labelledby="workspace-title" hidden>
+      <div class="workspace-heading">
+        <div>
+          <p class="eyebrow">Coding workspace</p>
+          <h2 id="workspace-title">Responses</h2>
+        </div>
+        <div class="actions">
+          <button id="export-button" class="primary" type="button">Download coding CSV</button>
+          <a class="button-link" href="./coding-template.csv" download>Download blank template</a>
+        </div>
+      </div>
+
+      <div class="filters">
+        <label>Question
+          <select id="question-filter">
+            <option value="Q2">Q2 · Learning gains</option>
+            <option value="Q3">Q3 · AI guidance</option>
+            <option value="Q4">Q4 · Simulation controls</option>
+            <option value="Q5">Q5 · General feedback</option>
+          </select>
+        </label>
+        <label>Show
+          <select id="status-filter">
+            <option value="uncoded">Not reviewed</option>
+            <option value="reviewed">Reviewed</option>
+            <option value="all">All responses</option>
+          </select>
+        </label>
+        <p id="progress" class="progress"></p>
+      </div>
+
+      <div class="navigation">
+        <button id="previous-button" type="button">Previous</button>
+        <p id="position" aria-live="polite"></p>
+        <button id="next-button" type="button">Next</button>
+      </div>
+
+      <article id="response-card" class="response-card">
+        <div class="response-meta">
+          <span id="participant-label"></span>
+          <span id="condition-label" hidden></span>
+        </div>
+        <h3 id="question-title"></h3>
+        <p id="question-prompt" class="prompt"></p>
+        <div id="response-text" class="response-text"></div>
+      </article>
+
+      <div id="codes" class="code-groups"></div>
+
+      <section class="notes-grid" aria-label="Coding notes">
+        <label>Coder for this response
+          <input id="coder" type="text" placeholder="Initials or name">
+        </label>
+        <label>Supporting excerpt (optional)
+          <textarea id="excerpt" rows="2" placeholder="Short excerpt supporting the selected codes"></textarea>
+        </label>
+        <label>Memo / ambiguity (optional)
+          <textarea id="memo" rows="2" placeholder="Context, uncertainty, or coding decision"></textarea>
+        </label>
+      </section>
+      <label class="review-control">
+        <input id="reviewed" type="checkbox">
+        Mark this response as reviewed (including when no code applies)
+      </label>
+      <p id="coding-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <footer>
+      <p>Keep exported files on the research team’s approved storage. The CSV includes participant keys and response text; do not commit it to the repository.</p>
+    </footer>
+  </main>
+</body>
+</html>

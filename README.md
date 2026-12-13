@@ -13,6 +13,8 @@ An interactive Magnus-effect learning activity for 20-30 participants, with reac
 | [OpenAI setup](./openai-setup.md) | Local live-AI setup and checks |
 | [Hosting architecture](./hosting-plan.md) | Hosting scope and architectural decisions |
 | [Physics reference](./magnus_effect_physics_reference.md) / [motion review](./motion-review.md) | Scientific grounding / historical simulation choices |
+| [Qualitative codebook](./statistics/qualitative-codebook.md) | Coding participant reports about learning processes and support |
+| [Qualitative coding interface](./statistics/coding-interface.html) | Browser-based response coding with local autosave and CSV export |
 
 ## Run locally
 
